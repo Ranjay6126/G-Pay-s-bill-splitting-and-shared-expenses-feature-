@@ -1,0 +1,124 @@
+import { Router } from 'express'
+import { pool, query } from '../db/pool.js'
+import { round2, splitEqually } from '../services/balances.js'
+import { ah, HttpError, requireFields } from '../lib/http.js'
+
+const router = Router()
+
+router.get(
+  '/groups/:id/expenses',
+  ah(async (req, res) => {
+    const expenses = await query(
+      `SELECT e.*, u.name AS payer_name, u.avatar_color AS payer_color
+         FROM expenses e JOIN users u ON u.id = e.paid_by
+        WHERE e.group_id = ?
+        ORDER BY e.expense_date DESC, e.id DESC`,
+      [req.params.id]
+    )
+    if (!expenses.length) return res.json([])
+
+    const ids = expenses.map((e) => e.id)
+    const splits = await query(
+      `SELECT es.expense_id, es.user_id, es.amount, u.name
+         FROM expense_splits es JOIN users u ON u.id = es.user_id
+        WHERE es.expense_id IN (${ids.map(() => '?').join(',')})`,
+      ids
+    )
+    const byExpense = new Map()
+    for (const s of splits) {
+      if (!byExpense.has(s.expense_id)) byExpense.set(s.expense_id, [])
+      byExpense.get(s.expense_id).push({ userId: s.user_id, name: s.name, amount: round2(s.amount) })
+    }
+
+    res.json(
+      expenses.map((e) => ({
+        id: e.id,
+        groupId: e.group_id,
+        description: e.description,
+        amount: round2(e.amount),
+        category: e.category,
+        paidBy: e.paid_by,
+        payerName: e.payer_name,
+        payerColor: e.payer_color,
+        date: e.expense_date,
+        createdAt: e.created_at,
+        splits: byExpense.get(e.id) || [],
+      }))
+    )
+  })
+)
+
+router.post(
+  '/groups/:id/expenses',
+  ah(async (req, res) => {
+    const groupId = Number(req.params.id)
+    requireFields(req.body, ['description', 'amount', 'paidBy'])
+
+    const amount = round2(req.body.amount)
+    if (!(amount > 0)) throw new HttpError(400, 'Amount must be greater than zero')
+
+    const paidBy = Number(req.body.paidBy)
+    const splitType = req.body.splitType === 'exact' ? 'exact' : 'equal'
+    const date = req.body.date || new Date().toISOString().slice(0, 10)
+    const category = req.body.category || 'Other'
+
+    const members = await query('SELECT user_id FROM group_members WHERE group_id = ?', [groupId])
+    const memberIds = new Set(members.map((m) => m.user_id))
+
+    let splits
+    if (splitType === 'exact') {
+      const participants = Array.isArray(req.body.participants) ? req.body.participants : []
+      if (!participants.length) throw new HttpError(400, 'At least one participant is required')
+      splits = participants
+        .map((p) => ({ userId: Number(p.userId), amount: round2(p.amount) }))
+        .filter((p) => p.amount > 0)
+      const sum = round2(splits.reduce((s, p) => s + p.amount, 0))
+      if (Math.abs(sum - amount) > 0.01) {
+        throw new HttpError(400, `Split total (${sum}) must equal the expense amount (${amount})`)
+      }
+    } else {
+      const ids = (Array.isArray(req.body.participants) ? req.body.participants : []).map(Number)
+      const target = ids.length ? ids : [...memberIds]
+      splits = splitEqually(amount, target)
+    }
+
+    for (const s of splits) {
+      if (!memberIds.has(s.userId)) {
+        throw new HttpError(400, `User ${s.userId} is not a member of this group`)
+      }
+    }
+    if (!memberIds.has(paidBy)) throw new HttpError(400, 'Payer must be a member of the group')
+
+    const conn = await pool.getConnection()
+    try {
+      await conn.beginTransaction()
+      const [result] = await conn.query(
+        'INSERT INTO expenses (group_id, description, amount, category, paid_by, expense_date) VALUES (?, ?, ?, ?, ?, ?)',
+        [groupId, req.body.description, amount, category, paidBy, date]
+      )
+      for (const s of splits) {
+        await conn.query(
+          'INSERT INTO expense_splits (expense_id, user_id, amount) VALUES (?, ?, ?)',
+          [result.insertId, s.userId, s.amount]
+        )
+      }
+      await conn.commit()
+      res.status(201).json({ id: result.insertId })
+    } catch (err) {
+      await conn.rollback()
+      throw err
+    } finally {
+      conn.release()
+    }
+  })
+)
+
+router.delete(
+  '/expenses/:id',
+  ah(async (req, res) => {
+    await query('DELETE FROM expenses WHERE id = ?', [req.params.id])
+    res.status(204).end()
+  })
+)
+
+export default router
