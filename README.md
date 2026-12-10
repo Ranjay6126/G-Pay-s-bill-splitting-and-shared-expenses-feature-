@@ -3,7 +3,7 @@
 G-Pay makes managing group payments simple and convenient. Split bills with friends, track individual
 contributions, calculate outstanding balances, and settle up — all backed by a MySQL database.
 
-![G-Pay](https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Dark%20glassmorphism%20fintech%20dashboard%20UI%20mockup%20showing%20group%20expense%20splitting%2C%20purple%20and%20teal%20gradient%20cards%2C%20balance%20figures%2C%20translucent%20frosted%20panels%2C%20modern%20premium%20product%20shot&image_size=landscape_16_9)
+
 
 ## ✨ Features
 
