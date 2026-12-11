@@ -5,7 +5,7 @@ contributions, calculate outstanding balances, and settle up — all backed by a
 
 
 
-## ✨ Features
+## Features
 
 - **Split bills & track contributions** — record who paid for what and split each bill equally or by
   exact amounts.
@@ -15,7 +15,7 @@ contributions, calculate outstanding balances, and settle up — all backed by a
   of members, and browse the full payment history.
 - **Local persistence via MySQL** — everything is stored in a MySQL database through a REST API.
 
-## 🧱 Tech stack
+## Tech stack
 
 | Layer     | Technology                          |
 | --------- | ----------------------------------- |
@@ -24,7 +24,7 @@ contributions, calculate outstanding balances, and settle up — all backed by a
 | Database  | MySQL 8 (via `mysql2`)              |
 | Styling   | Hand-written CSS design system      |
 
-## 📁 Project structure
+## Project structure
 
 ```
 .
@@ -51,7 +51,7 @@ contributions, calculate outstanding balances, and settle up — all backed by a
 └── package.json                # root scripts (dev / db:init / build)
 ```
 
-## ✅ Prerequisites
+##  Prerequisites
 
 - Node.js 18.11+ (Node 20+ recommended)
 - MySQL 8 running locally **or** Docker Desktop
