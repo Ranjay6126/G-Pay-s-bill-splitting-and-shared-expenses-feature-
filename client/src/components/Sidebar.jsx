@@ -1,9 +1,9 @@
 import Avatar from './Avatar.jsx'
 
 const NAV_ITEMS = [
-  { key: 'dashboard', icon: '◎', label: 'Dashboard' },
-  { key: 'groups', icon: '👥', label: 'Groups' },
-  { key: 'friends', icon: '✦', label: 'Friends' },
+  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'groups', label: 'Groups' },
+  { key: 'friends', label: 'Friends' },
 ]
 
 export default function Sidebar({ route, navigate, users, currentUser, onSwitchUser }) {
@@ -25,7 +25,6 @@ export default function Sidebar({ route, navigate, users, currentUser, onSwitchU
             className={`nav-item ${route.view === item.key ? 'active' : ''}`}
             onClick={() => navigate(item.key)}
           >
-            <span className="nav-icon">{item.icon}</span>
             {item.label}
           </button>
         ))}
@@ -68,7 +67,6 @@ export function MobileNav({ route, navigate }) {
           className={route.view === item.key ? 'active' : ''}
           onClick={() => navigate(item.key)}
         >
-          <span className="nav-icon">{item.icon}</span>
           {item.label}
         </button>
       ))}
