@@ -4,7 +4,7 @@ import Avatar from './Avatar.jsx'
 import AddExpenseModal from './AddExpenseModal.jsx'
 import RecordPaymentModal from './RecordPaymentModal.jsx'
 import { EmptyState, LoadingBlock } from './Feedback.jsx'
-import { CATEGORY_ICONS, balanceTone, formatCurrency, formatDate, formatSigned } from '../utils.js'
+import { balanceTone, formatCurrency, formatDate, formatSigned, initials } from '../utils.js'
 
 export default function GroupDetail({ groupId, currentUser, users, navigate, refresh, notify }) {
   const [group, setGroup] = useState(null)
@@ -103,13 +103,13 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
   return (
     <div className="stack">
       <button className="breadcrumb" onClick={() => navigate('groups')}>
-        ← All groups
+        Back to all groups
       </button>
 
       <section className="glass card">
         <div className="card-head" style={{ marginBottom: 18 }}>
           <div className="inline">
-            <div className="group-emoji">{group.emoji}</div>
+            <div className="group-emoji">{initials(group.name)}</div>
             <div>
               <div className="page-title" style={{ fontSize: 22 }}>
                 {group.name}
@@ -185,7 +185,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             Record payment
           </button>
           <button className="btn btn-primary" onClick={() => setShowExpense(true)}>
-            <span>＋</span> Add expense
+            <span>+</span> Add expense
           </button>
         </div>
       </div>
@@ -194,7 +194,6 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
         <section className="glass card">
           {expenses.length === 0 ? (
             <EmptyState
-              icon="🧾"
               title="No expenses yet"
               text="Add the first bill and G-Pay will work out who owes what."
               action={
@@ -207,9 +206,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             <div className="list">
               {expenses.map((expense) => (
                 <div className="row" key={expense.id}>
-                  <div className="group-emoji" style={{ width: 42, height: 42, fontSize: 19 }}>
-                    {CATEGORY_ICONS[expense.category] || '💳'}
-                  </div>
+                  <Avatar name={expense.payerName} color={expense.payerColor} size={42} />
                   <div className="row-main">
                     <div className="row-title">{expense.description}</div>
                     <div className="row-sub">
@@ -222,11 +219,11 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
                     <div className="row-sub">{expense.category}</div>
                   </div>
                   <button
-                    className="btn btn-ghost btn-icon"
+                    className="btn btn-ghost btn-sm"
                     onClick={() => removeExpense(expense)}
                     aria-label="Delete expense"
                   >
-                    🗑
+                    Delete
                   </button>
                 </div>
               ))}
@@ -262,11 +259,11 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
                       : 'settled'}
                 </span>
                 <button
-                  className="btn btn-ghost btn-icon"
+                  className="btn btn-ghost btn-sm"
                   onClick={() => removeMember(b)}
                   aria-label="Remove member"
                 >
-                  ✕
+                  Remove
                 </button>
               </div>
             ))}
@@ -284,7 +281,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
           </div>
 
           {balances.settlements.length === 0 ? (
-            <EmptyState icon="✅" title="All settled up" text="Nobody owes anybody in this group." />
+            <EmptyState title="All settled up" text="Nobody owes anybody in this group." />
           ) : (
             <div className="stack">
               {balances.settlements.map((s, index) => (
@@ -292,7 +289,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
                   <Avatar name={s.from.name} size={32} />
                   <div className="row-main">
                     <div className="row-title">
-                      {s.from.name} <span className="settle-arrow">→</span> {s.to.name}
+                      {s.from.name} pays {s.to.name}
                     </div>
                     <div className="row-sub">{formatCurrency(s.amount)}</div>
                   </div>
@@ -308,12 +305,10 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
               <div className="list">
                 {settlements.map((s) => (
                   <div className="row" key={s.id}>
-                    <div className="group-emoji" style={{ width: 38, height: 38, fontSize: 17 }}>
-                      🤝
-                    </div>
+                    <Avatar name={s.fromName} size={38} />
                     <div className="row-main">
                       <div className="row-title">
-                        {s.fromName} <span className="settle-arrow">→</span> {s.toName}
+                        {s.fromName} paid {s.toName}
                       </div>
                       <div className="row-sub">{formatDate(s.settledAt)}</div>
                     </div>
