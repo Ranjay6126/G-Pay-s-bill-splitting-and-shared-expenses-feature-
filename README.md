@@ -19,10 +19,11 @@ contributions, calculate outstanding balances, and settle up — all backed by a
 
 | Layer     | Technology                          |
 | --------- | ----------------------------------- |
-| Frontend  | React 18 + Vite, glassmorphism UI   |
+| Frontend  | React 18 + Vite                     |
 | Backend   | Node.js + Express (ES modules)      |
 | Database  | MySQL 8 (via `mysql2`)              |
 | Styling   | Hand-written CSS design system      |
+| Hardening | Helmet, CORS allow-list, rate limit |
 
 ## Project structure
 
@@ -56,7 +57,7 @@ contributions, calculate outstanding balances, and settle up — all backed by a
 - Node.js 18.11+ (Node 20+ recommended)
 - MySQL 8 running locally **or** Docker Desktop
 
-## 🚀 Getting started
+## Getting started
 
 ### 1. Install dependencies
 
@@ -86,6 +87,8 @@ Edit `server/.env` if your MySQL credentials differ:
 
 ```ini
 PORT=4000
+CLIENT_ORIGIN=http://localhost:5173
+RATE_LIMIT_MAX=300
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USER=root
@@ -113,7 +116,7 @@ The first visit shows a short onboarding screen (if the database has no users ye
 **Signed in as** switcher in the sidebar to jump between accounts and see the balances from each
 person's perspective.
 
-## 🔌 API reference
+## API reference
 
 | Method   | Endpoint                        | Description                                  |
 | -------- | ------------------------------- | -------------------------------------------- |
@@ -150,7 +153,16 @@ curl -X POST http://localhost:4000/api/groups/1/expenses \
       }'
 ```
 
-## 🗄️ Data model
+## Security & performance
+
+- **Helmet** sets sensible security headers on every response.
+- **CORS** only allows the browser origin in `CLIENT_ORIGIN`.
+- **Rate limiting** caps requests per IP per minute (`RATE_LIMIT_MAX`).
+- **Input validation** runs on every write endpoint (types, lengths, amounts, dates).
+- **Compression** gzips responses and request bodies are capped at 64 kB.
+- All SQL uses parameterised `mysql2` queries, and writes run inside transactions.
+
+## Data model
 
 ```
 users ──< group_members >── groups
@@ -164,11 +176,11 @@ Balances are derived, never stored:
 
 ```
 balance = paid − owed + settled_out − settled_in
-   positive → the member is owed money
-   negative → the member owes money
+   positive -> the member is owed money
+   negative -> the member owes money
 ```
 
-## 📜 Root scripts
+## Root scripts
 
 | Script                  | What it does                                          |
 | ----------------------- | ----------------------------------------------------- |
