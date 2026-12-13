@@ -26,7 +26,7 @@ export default function FriendsView({ users, currentUser, refresh, notify }) {
     <div className="stack">
       <div className="inline" style={{ justifyContent: 'flex-end' }}>
         <button className="btn btn-primary" onClick={() => setShowAdd(true)}>
-          <span>＋</span> Add friend
+          <span>+</span> Add friend
         </button>
       </div>
 
@@ -37,7 +37,6 @@ export default function FriendsView({ users, currentUser, refresh, notify }) {
 
         {users.length === 0 ? (
           <EmptyState
-            icon="✦"
             title="No friends yet"
             text="Add the people you split bills with."
             action={
@@ -62,11 +61,11 @@ export default function FriendsView({ users, currentUser, refresh, notify }) {
                   <span className="badge pos">you</span>
                 ) : (
                   <button
-                    className="btn btn-ghost btn-icon"
+                    className="btn btn-ghost btn-sm"
                     onClick={() => removeFriend(user)}
                     aria-label="Remove friend"
                   >
-                    ✕
+                    Remove
                   </button>
                 )}
               </div>
