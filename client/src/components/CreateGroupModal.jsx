@@ -2,12 +2,9 @@ import { useState } from 'react'
 import Modal from './Modal.jsx'
 import { api } from '../api.js'
 
-const EMOJIS = ['💸', '🏖️', '🏠', '🍕', '🚗', '🎉', '✈️', '🎓', '🎮', '☕']
-
 export default function CreateGroupModal({ users, currentUserId, onClose, onCreated }) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [emoji, setEmoji] = useState('💸')
   const [memberIds, setMemberIds] = useState(currentUserId ? [currentUserId] : [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -24,7 +21,6 @@ export default function CreateGroupModal({ users, currentUserId, onClose, onCrea
       const group = await api.createGroup({
         name: name.trim(),
         description: description.trim(),
-        emoji,
         memberIds,
       })
       onCreated(group)
@@ -59,22 +55,6 @@ export default function CreateGroupModal({ users, currentUserId, onClose, onCrea
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What is this group for?"
           />
-        </div>
-
-        <div className="field">
-          <label>Icon</label>
-          <div className="chip-grid">
-            {EMOJIS.map((item) => (
-              <button
-                type="button"
-                key={item}
-                className={`chip ${emoji === item ? 'on' : ''}`}
-                onClick={() => setEmoji(item)}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="field">
