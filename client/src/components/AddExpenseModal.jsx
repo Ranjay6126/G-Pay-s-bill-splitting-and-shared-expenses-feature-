@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import Modal from './Modal.jsx'
 import Avatar from './Avatar.jsx'
 import { api } from '../api.js'
-import { CATEGORIES, CATEGORY_ICONS, formatCurrency, todayISO } from '../utils.js'
+import { CATEGORIES, formatCurrency, todayISO } from '../utils.js'
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 
@@ -144,7 +144,7 @@ export default function AddExpenseModal({ group, currentUserId, onClose, onSaved
             <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {CATEGORY_ICONS[c]} {c}
+                  {c}
                 </option>
               ))}
             </select>
