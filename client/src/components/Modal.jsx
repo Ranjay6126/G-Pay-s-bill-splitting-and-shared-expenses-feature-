@@ -14,8 +14,8 @@ export default function Modal({ title, onClose, children, width }) {
       <div className="modal" role="dialog" aria-modal="true" style={width ? { maxWidth: width } : undefined}>
         <div className="modal-head">
           <div className="modal-title">{title}</div>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
-            ✕
+          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">
+            Close
           </button>
         </div>
         {children}
