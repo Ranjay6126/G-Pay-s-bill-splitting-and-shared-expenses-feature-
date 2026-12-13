@@ -54,15 +54,3 @@ export const CATEGORIES = [
   'Shopping',
   'Other',
 ]
-
-export const CATEGORY_ICONS = {
-  Food: '🍽️',
-  Groceries: '🛒',
-  Rent: '🏠',
-  Utilities: '💡',
-  Transport: '🚕',
-  Stay: '🏨',
-  Entertainment: '🎬',
-  Shopping: '🛍️',
-  Other: '💳',
-}
