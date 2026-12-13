@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { query } from '../db/pool.js'
 import { getGroupBalances, round2 } from '../services/balances.js'
-import { ah, HttpError, requireFields } from '../lib/http.js'
+import { ah, HttpError, asEmail, asId, asString } from '../lib/http.js'
 import { PALETTE, toUser } from '../lib/serializers.js'
 
 const router = Router()
@@ -17,11 +17,10 @@ router.get(
 router.post(
   '/users',
   ah(async (req, res) => {
-    requireFields(req.body, ['name'])
-    const name = String(req.body.name).trim()
-    const email = String(
-      req.body.email || `${name.toLowerCase().replace(/\s+/g, '.')}@gpay.app`
-    ).trim()
+    const name = asString(req.body.name, 'name', { max: 120 })
+    const email = req.body.email
+      ? asEmail(req.body.email)
+      : `${name.toLowerCase().replace(/\s+/g, '.')}@gpay.app`
 
     const existing = await query('SELECT id FROM users WHERE email = ?', [email])
     if (existing.length) throw new HttpError(409, 'A user with that email already exists')
@@ -42,7 +41,7 @@ router.post(
 router.delete(
   '/users/:id',
   ah(async (req, res) => {
-    await query('DELETE FROM users WHERE id = ?', [req.params.id])
+    await query('DELETE FROM users WHERE id = ?', [asId(req.params.id)])
     res.status(204).end()
   })
 )
@@ -51,7 +50,7 @@ router.delete(
 router.get(
   '/users/:id/overview',
   ah(async (req, res) => {
-    const userId = Number(req.params.id)
+    const userId = asId(req.params.id)
     const groups = await query(
       `SELECT g.* FROM group_members gm JOIN \`groups\` g ON g.id = gm.group_id
         WHERE gm.user_id = ? ORDER BY g.created_at DESC`,
@@ -68,7 +67,7 @@ router.get(
       const balance = mine ? mine.balance : 0
       if (balance > 0.01) totalOwed += balance
       else if (balance < -0.01) totalOwing += -balance
-      breakdown.push({ groupId: g.id, name: g.name, emoji: g.emoji, balance: round2(balance) })
+      breakdown.push({ groupId: g.id, name: g.name, balance: round2(balance) })
     }
 
     res.json({
