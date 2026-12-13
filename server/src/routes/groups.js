@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { pool, query } from '../db/pool.js'
 import { round2 } from '../services/balances.js'
-import { ah, HttpError, requireFields } from '../lib/http.js'
+import { ah, HttpError, asId, asOptionalString, asString } from '../lib/http.js'
 import { toGroup, toUser } from '../lib/serializers.js'
 
 const router = Router()
@@ -29,16 +29,16 @@ router.get(
 router.post(
   '/groups',
   ah(async (req, res) => {
-    requireFields(req.body, ['name'])
-    const { name, description = '', emoji = '💸' } = req.body
-    const memberIds = Array.isArray(req.body.memberIds) ? req.body.memberIds : []
+    const name = asString(req.body.name, 'name', { max: 120 })
+    const description = asOptionalString(req.body.description, 'description', { max: 255 })
+    const memberIds = Array.isArray(req.body.memberIds) ? req.body.memberIds.map((id) => asId(id, 'memberIds')) : []
 
     const conn = await pool.getConnection()
     try {
       await conn.beginTransaction()
       const [result] = await conn.query(
-        'INSERT INTO `groups` (name, description, emoji) VALUES (?, ?, ?)',
-        [name, description, emoji]
+        'INSERT INTO `groups` (name, description) VALUES (?, ?)',
+        [name, description]
       )
       const groupId = result.insertId
       for (const userId of memberIds) {
@@ -62,12 +62,13 @@ router.post(
 router.get(
   '/groups/:id',
   ah(async (req, res) => {
-    const [group] = await query('SELECT * FROM `groups` WHERE id = ?', [req.params.id])
+    const groupId = asId(req.params.id)
+    const [group] = await query('SELECT * FROM `groups` WHERE id = ?', [groupId])
     if (!group) throw new HttpError(404, 'Group not found')
     const members = await query(
       `SELECT u.* FROM group_members gm JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ? ORDER BY u.name`,
-      [req.params.id]
+      [groupId]
     )
     res.json({ ...toGroup(group), members: members.map(toUser) })
   })
@@ -76,7 +77,7 @@ router.get(
 router.delete(
   '/groups/:id',
   ah(async (req, res) => {
-    await query('DELETE FROM `groups` WHERE id = ?', [req.params.id])
+    await query('DELETE FROM `groups` WHERE id = ?', [asId(req.params.id)])
     res.status(204).end()
   })
 )
@@ -84,10 +85,11 @@ router.delete(
 router.post(
   '/groups/:id/members',
   ah(async (req, res) => {
-    requireFields(req.body, ['userId'])
+    const groupId = asId(req.params.id)
+    const userId = asId(req.body.userId, 'userId')
     await query('INSERT IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)', [
-      req.params.id,
-      req.body.userId,
+      groupId,
+      userId,
     ])
     res.status(201).json({ ok: true })
   })
@@ -97,8 +99,8 @@ router.delete(
   '/groups/:id/members/:userId',
   ah(async (req, res) => {
     await query('DELETE FROM group_members WHERE group_id = ? AND user_id = ?', [
-      req.params.id,
-      req.params.userId,
+      asId(req.params.id),
+      asId(req.params.userId, 'userId'),
     ])
     res.status(204).end()
   })
