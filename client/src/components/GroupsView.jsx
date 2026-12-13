@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Avatar from './Avatar.jsx'
 import CreateGroupModal from './CreateGroupModal.jsx'
 import { EmptyState } from './Feedback.jsx'
-import { formatCurrency } from '../utils.js'
+import { formatCurrency, initials } from '../utils.js'
 
 export default function GroupsView({ groups, users, currentUser, navigate, refresh, notify }) {
   const [showCreate, setShowCreate] = useState(false)
@@ -11,14 +11,13 @@ export default function GroupsView({ groups, users, currentUser, navigate, refre
     <div className="stack">
       <div className="inline" style={{ justifyContent: 'flex-end' }}>
         <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
-          <span>＋</span> New group
+          <span>+</span> New group
         </button>
       </div>
 
       {groups.length === 0 ? (
         <div className="glass card">
           <EmptyState
-            icon="👥"
             title="No groups yet"
             text="Groups keep every trip, flat or outing organised in one place."
             action={
@@ -37,7 +36,7 @@ export default function GroupsView({ groups, users, currentUser, navigate, refre
               onClick={() => navigate('group', group.id)}
             >
               <div className="group-card-top">
-                <div className="group-emoji">{group.emoji}</div>
+                <div className="group-emoji">{initials(group.name)}</div>
                 <span className="badge">{group.memberCount} members</span>
               </div>
               <div>
