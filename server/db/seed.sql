@@ -16,9 +16,9 @@ INSERT INTO users (id, name, email, avatar_color) VALUES
   (3, 'Sara Khan', 'sara@gpay.app', '#ff7a59'),
   (4, 'Dev Patel', 'dev@gpay.app', '#f5b301');
 
-INSERT INTO `groups` (id, name, description, emoji) VALUES
-  (1, 'Goa Trip 2026', 'Beach house, food & cabs', '🏖️'),
-  (2, 'Flat 4B', 'Rent, groceries and utilities', '🏠');
+INSERT INTO `groups` (id, name, description) VALUES
+  (1, 'Goa Trip 2026', 'Beach house, food & cabs'),
+  (2, 'Flat 4B', 'Rent, groceries and utilities');
 
 INSERT INTO group_members (group_id, user_id) VALUES
   (1, 1), (1, 2), (1, 3), (1, 4),
