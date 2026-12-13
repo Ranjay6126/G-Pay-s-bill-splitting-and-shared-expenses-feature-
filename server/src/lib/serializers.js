@@ -12,6 +12,5 @@ export const toGroup = (row) => ({
   id: row.id,
   name: row.name,
   description: row.description,
-  emoji: row.emoji,
   createdAt: row.created_at,
 })
