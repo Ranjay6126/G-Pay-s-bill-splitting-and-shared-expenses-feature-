@@ -52,7 +52,7 @@ export default function RecordPaymentModal({ group, suggestions = [], currentUse
                   <Avatar name={s.from.name} size={30} />
                   <div className="row-main">
                     <div className="row-title">
-                      {s.from.name} <span className="settle-arrow">→</span> {s.to.name}
+                      {s.from.name} pays {s.to.name}
                     </div>
                     <div className="row-sub">{formatCurrency(s.amount)}</div>
                   </div>
