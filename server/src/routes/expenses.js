@@ -1,19 +1,32 @@
 import { Router } from 'express'
 import { pool, query } from '../db/pool.js'
 import { round2, splitEqually } from '../services/balances.js'
-import { ah, HttpError, requireFields } from '../lib/http.js'
+import { ah, HttpError, asDateISO, asEnum, asId, asMoney, asString } from '../lib/http.js'
 
 const router = Router()
+
+const CATEGORIES = [
+  'Food',
+  'Groceries',
+  'Rent',
+  'Utilities',
+  'Transport',
+  'Stay',
+  'Entertainment',
+  'Shopping',
+  'Other',
+]
 
 router.get(
   '/groups/:id/expenses',
   ah(async (req, res) => {
+    const groupId = asId(req.params.id)
     const expenses = await query(
       `SELECT e.*, u.name AS payer_name, u.avatar_color AS payer_color
          FROM expenses e JOIN users u ON u.id = e.paid_by
         WHERE e.group_id = ?
         ORDER BY e.expense_date DESC, e.id DESC`,
-      [req.params.id]
+      [groupId]
     )
     if (!expenses.length) return res.json([])
 
@@ -51,16 +64,13 @@ router.get(
 router.post(
   '/groups/:id/expenses',
   ah(async (req, res) => {
-    const groupId = Number(req.params.id)
-    requireFields(req.body, ['description', 'amount', 'paidBy'])
-
-    const amount = round2(req.body.amount)
-    if (!(amount > 0)) throw new HttpError(400, 'Amount must be greater than zero')
-
-    const paidBy = Number(req.body.paidBy)
-    const splitType = req.body.splitType === 'exact' ? 'exact' : 'equal'
-    const date = req.body.date || new Date().toISOString().slice(0, 10)
-    const category = req.body.category || 'Other'
+    const groupId = asId(req.params.id)
+    const description = asString(req.body.description, 'description', { max: 200 })
+    const amount = asMoney(req.body.amount, 'amount')
+    const paidBy = asId(req.body.paidBy, 'paidBy')
+    const splitType = asEnum(req.body.splitType, ['equal', 'exact'], 'splitType', 'equal')
+    const date = asDateISO(req.body.date || new Date().toISOString().slice(0, 10))
+    const category = asEnum(req.body.category, CATEGORIES, 'category', 'Other')
 
     const members = await query('SELECT user_id FROM group_members WHERE group_id = ?', [groupId])
     const memberIds = new Set(members.map((m) => m.user_id))
@@ -70,14 +80,16 @@ router.post(
       const participants = Array.isArray(req.body.participants) ? req.body.participants : []
       if (!participants.length) throw new HttpError(400, 'At least one participant is required')
       splits = participants
-        .map((p) => ({ userId: Number(p.userId), amount: round2(p.amount) }))
+        .map((p) => ({ userId: asId(p.userId, 'participants.userId'), amount: round2(p.amount) }))
         .filter((p) => p.amount > 0)
       const sum = round2(splits.reduce((s, p) => s + p.amount, 0))
       if (Math.abs(sum - amount) > 0.01) {
         throw new HttpError(400, `Split total (${sum}) must equal the expense amount (${amount})`)
       }
     } else {
-      const ids = (Array.isArray(req.body.participants) ? req.body.participants : []).map(Number)
+      const ids = (Array.isArray(req.body.participants) ? req.body.participants : []).map((id) =>
+        asId(id, 'participants')
+      )
       const target = ids.length ? ids : [...memberIds]
       splits = splitEqually(amount, target)
     }
@@ -94,7 +106,7 @@ router.post(
       await conn.beginTransaction()
       const [result] = await conn.query(
         'INSERT INTO expenses (group_id, description, amount, category, paid_by, expense_date) VALUES (?, ?, ?, ?, ?, ?)',
-        [groupId, req.body.description, amount, category, paidBy, date]
+        [groupId, description, amount, category, paidBy, date]
       )
       for (const s of splits) {
         await conn.query(
@@ -116,7 +128,7 @@ router.post(
 router.delete(
   '/expenses/:id',
   ah(async (req, res) => {
-    await query('DELETE FROM expenses WHERE id = ?', [req.params.id])
+    await query('DELETE FROM expenses WHERE id = ?', [asId(req.params.id)])
     res.status(204).end()
   })
 )
