@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { balanceTone, formatCurrency, formatSigned } from '../utils.js'
+import { balanceTone, formatCurrency, formatSigned, initials } from '../utils.js'
 import { EmptyState, LoadingBlock } from './Feedback.jsx'
 
 export default function Dashboard({ currentUser, refreshKey, navigate, notify }) {
@@ -65,7 +65,6 @@ export default function Dashboard({ currentUser, refreshKey, navigate, notify })
       {overview.groups.length === 0 ? (
         <div className="glass card">
           <EmptyState
-            icon="👥"
             title="No groups yet"
             text="Create a group to start splitting bills with friends."
             action={
@@ -84,7 +83,7 @@ export default function Dashboard({ currentUser, refreshKey, navigate, notify })
               onClick={() => navigate('group', group.groupId)}
             >
               <div className="group-card-top">
-                <div className="group-emoji">{group.emoji}</div>
+                <div className="group-emoji">{initials(group.name)}</div>
                 <span className={`badge ${balanceTone(group.balance)}`}>
                   {balanceTone(group.balance) === 'pos'
                     ? 'gets back'
