@@ -31,14 +31,16 @@ router.post(
   ah(async (req, res) => {
     const name = asString(req.body.name, 'name', { max: 120 })
     const description = asOptionalString(req.body.description, 'description', { max: 255 })
+    const createdBy = req.body.createdBy ? asId(req.body.createdBy, 'createdBy') : null
     const memberIds = Array.isArray(req.body.memberIds) ? req.body.memberIds.map((id) => asId(id, 'memberIds')) : []
+    if (createdBy && !memberIds.includes(createdBy)) memberIds.unshift(createdBy)
 
     const conn = await pool.getConnection()
     try {
       await conn.beginTransaction()
       const [result] = await conn.query(
-        'INSERT INTO `groups` (name, description) VALUES (?, ?)',
-        [name, description]
+        'INSERT INTO `groups` (name, description, created_by) VALUES (?, ?, ?)',
+        [name, description, createdBy]
       )
       const groupId = result.insertId
       for (const userId of memberIds) {
