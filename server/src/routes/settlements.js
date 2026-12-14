@@ -16,7 +16,8 @@ router.get(
   '/groups/:id/settlements',
   ah(async (req, res) => {
     const rows = await query(
-      `SELECT s.*, f.name AS from_name, t.name AS to_name
+      `SELECT s.*, f.name AS from_name, t.name AS to_name,
+              f.photo AS from_photo, t.photo AS to_photo
          FROM settlements s
          JOIN users f ON f.id = s.from_user
          JOIN users t ON t.id = s.to_user
@@ -30,8 +31,10 @@ router.get(
         groupId: r.group_id,
         fromUser: r.from_user,
         fromName: r.from_name,
+        fromPhoto: r.from_photo || '',
         toUser: r.to_user,
         toName: r.to_name,
+        toPhoto: r.to_photo || '',
         amount: round2(r.amount),
         settledAt: r.settled_at,
       }))

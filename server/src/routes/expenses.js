@@ -22,7 +22,7 @@ router.get(
   ah(async (req, res) => {
     const groupId = asId(req.params.id)
     const expenses = await query(
-      `SELECT e.*, u.name AS payer_name, u.avatar_color AS payer_color
+      `SELECT e.*, u.name AS payer_name, u.avatar_color AS payer_color, u.photo AS payer_photo
          FROM expenses e JOIN users u ON u.id = e.paid_by
         WHERE e.group_id = ?
         ORDER BY e.expense_date DESC, e.id DESC`,
@@ -53,6 +53,7 @@ router.get(
         paidBy: e.paid_by,
         payerName: e.payer_name,
         payerColor: e.payer_color,
+        payerPhoto: e.payer_photo || '',
         date: e.expense_date,
         createdAt: e.created_at,
         splits: byExpense.get(e.id) || [],
