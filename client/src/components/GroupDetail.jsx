@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Avatar from './Avatar.jsx'
 import AddExpenseModal from './AddExpenseModal.jsx'
+import AddFriendModal from './AddFriendModal.jsx'
 import RecordPaymentModal from './RecordPaymentModal.jsx'
 import { EmptyState, LoadingBlock } from './Feedback.jsx'
 import { balanceTone, formatCurrency, formatDate, formatSigned, initials } from '../utils.js'
@@ -16,7 +17,9 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
   const [error, setError] = useState('')
   const [showExpense, setShowExpense] = useState(false)
   const [showPayment, setShowPayment] = useState(false)
+  const [showAddFriend, setShowAddFriend] = useState(false)
   const [memberToAdd, setMemberToAdd] = useState('')
+  const [expandedId, setExpandedId] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -70,6 +73,17 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
     }
   }
 
+  /** Create a brand-new friend and add them straight into this group. */
+  async function addNewFriend(user) {
+    setShowAddFriend(false)
+    try {
+      await api.addMember(groupId, user.id)
+      await afterChange(`${user.name} added to the group.`)
+    } catch (e) {
+      notify(e.message)
+    }
+  }
+
   async function removeMember(member) {
     if (!window.confirm(`Remove ${member.name} from this group?`)) return
     try {
@@ -99,6 +113,8 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
   const memberIds = new Set(group.members.map((m) => m.id))
   const addable = users.filter((u) => !memberIds.has(u.id))
   const yourBalance = balances?.balances.find((b) => b.userId === currentUser?.id)?.balance ?? 0
+  const adminId = group.createdBy
+  const admin = group.members.find((m) => m.id === adminId)
 
   return (
     <div className="stack">
@@ -118,6 +134,12 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             </div>
           </div>
           <div className="inline">
+            {admin && (
+              <span className="badge admin-badge">
+                Admin · {admin.name}
+                {admin.id === currentUser?.id ? ' (you)' : ''}
+              </span>
+            )}
             <span className={`badge ${balanceTone(yourBalance)}`}>
               You {balanceTone(yourBalance) === 'pos' ? 'get back' : balanceTone(yourBalance) === 'neg' ? 'owe' : 'are settled'}{' '}
               {formatSigned(yourBalance)}
@@ -131,7 +153,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
         <div className="inline" style={{ justifyContent: 'space-between' }}>
           <div className="avatar-stack">
             {group.members.map((m) => (
-              <Avatar key={m.id} name={m.name} color={m.avatarColor} size={34} />
+              <Avatar key={m.id} name={m.name} color={m.avatarColor} photo={m.photo} size={34} />
             ))}
           </div>
           <div className="inline">
@@ -155,6 +177,9 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
                 </button>
               </>
             )}
+            <button className="btn btn-sm" onClick={() => setShowAddFriend(true)}>
+              + New friend
+            </button>
           </div>
         </div>
       </section>
@@ -204,29 +229,65 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             />
           ) : (
             <div className="list">
-              {expenses.map((expense) => (
-                <div className="row" key={expense.id}>
-                  <Avatar name={expense.payerName} color={expense.payerColor} size={42} />
-                  <div className="row-main">
-                    <div className="row-title">{expense.description}</div>
-                    <div className="row-sub">
-                      {expense.payerName} paid · {formatDate(expense.date)} · {expense.splits.length}{' '}
-                      people
+              {expenses.map((expense) => {
+                const isOpen = expandedId === expense.id
+                const others = expense.splits.filter((s) => s.userId !== expense.paidBy)
+                const perHead = expense.splits.length ? expense.amount / expense.splits.length : 0
+                const collect = others.reduce((sum, s) => sum + s.amount, 0)
+                const youArePayer = expense.paidBy === currentUser?.id
+                return (
+                  <div className="expense-block" key={expense.id}>
+                    <div className="row">
+                      <Avatar name={expense.payerName} color={expense.payerColor} photo={expense.payerPhoto} size={42} />
+                      <div className="row-main">
+                        <div className="row-title">{expense.description}</div>
+                        <div className="row-sub">
+                          {expense.payerName} paid · {formatDate(expense.date)} · {expense.splits.length}{' '}
+                          people · {formatCurrency(perHead)} each
+                        </div>
+                      </div>
+                      <div className="right">
+                        <div className="row-amount">{formatCurrency(expense.amount)}</div>
+                        <div className="row-sub">{expense.category}</div>
+                      </div>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setExpandedId(isOpen ? null : expense.id)}
+                        aria-expanded={isOpen}
+                      >
+                        {isOpen ? 'Hide' : 'Split'}
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => removeExpense(expense)}
+                        aria-label="Delete expense"
+                      >
+                        Delete
+                      </button>
                     </div>
+                    {isOpen && (
+                      <div className="split-panel">
+                        <div className="split-line">
+                          Split equally · <strong>{formatCurrency(perHead)}</strong> each ({expense.splits.length}{' '}
+                          people)
+                        </div>
+                        {others.map((s) => (
+                          <div className="split-line" key={s.userId}>
+                            {s.name} needs to give {expense.payerName}{' '}
+                            <strong>{formatCurrency(s.amount)}</strong>
+                          </div>
+                        ))}
+                        {youArePayer && others.length > 0 && (
+                          <div className="split-line collect">
+                            You need to collect <strong>{formatCurrency(collect)}</strong> from {others.length}{' '}
+                            member(s)
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <div className="right">
-                    <div className="row-amount">{formatCurrency(expense.amount)}</div>
-                    <div className="row-sub">{expense.category}</div>
-                  </div>
-                  <button
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => removeExpense(expense)}
-                    aria-label="Delete expense"
-                  >
-                    Delete
-                  </button>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>
@@ -241,11 +302,12 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
           <div className="list">
             {balances.balances.map((b) => (
               <div className="row" key={b.userId}>
-                <Avatar name={b.name} color={b.avatarColor} size={38} />
+                <Avatar name={b.name} color={b.avatarColor} photo={b.photo} size={38} />
                 <div className="row-main">
                   <div className="row-title">
                     {b.name}
                     {b.userId === currentUser?.id && <span className="muted"> · you</span>}
+                    {b.userId === adminId && <span className="badge admin-badge badge-xs">Admin</span>}
                   </div>
                   <div className="row-sub">
                     paid {formatCurrency(b.paid)} · owes {formatCurrency(b.owed)}
@@ -286,7 +348,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             <div className="stack">
               {balances.settlements.map((s, index) => (
                 <div className="settle-row" key={index}>
-                  <Avatar name={s.from.name} size={32} />
+                  <Avatar name={s.from.name} photo={s.from.photo} size={32} />
                   <div className="row-main">
                     <div className="row-title">
                       {s.from.name} pays {s.to.name}
@@ -305,7 +367,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
               <div className="list">
                 {settlements.map((s) => (
                   <div className="row" key={s.id}>
-                    <Avatar name={s.fromName} size={38} />
+                    <Avatar name={s.fromName} photo={s.fromPhoto} size={38} />
                     <div className="row-main">
                       <div className="row-title">
                         {s.fromName} paid {s.toName}
@@ -324,6 +386,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
       {showExpense && (
         <AddExpenseModal
           group={group}
+          users={users}
           currentUserId={currentUser.id}
           onClose={() => setShowExpense(false)}
           onSaved={async () => {
@@ -344,6 +407,10 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             await afterChange('Payment recorded.')
           }}
         />
+      )}
+
+      {showAddFriend && (
+        <AddFriendModal onClose={() => setShowAddFriend(false)} onCreated={addNewFriend} />
       )}
     </div>
   )
