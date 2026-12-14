@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from './api.js'
-import Sidebar, { MobileNav } from './components/Sidebar.jsx'
+import Sidebar, { MobileNav, MobileHeader } from './components/Sidebar.jsx'
 import Dashboard from './components/Dashboard.jsx'
 import GroupsView from './components/GroupsView.jsx'
 import GroupDetail from './components/GroupDetail.jsx'
 import FriendsView from './components/FriendsView.jsx'
+import ProfileModal from './components/ProfileModal.jsx'
 import { LoadingBlock } from './components/Feedback.jsx'
 
 const PAGE_META = {
@@ -33,6 +34,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+  const [showProfile, setShowProfile] = useState(false)
 
   const toastTimer = useRef(null)
   const notify = useCallback((message) => {
@@ -136,9 +138,11 @@ export default function App() {
         users={users}
         currentUser={currentUser}
         onSwitchUser={setCurrentUserId}
+        onEditProfile={() => setShowProfile(true)}
       />
 
       <main className="main">
+        <MobileHeader currentUser={currentUser} onEditProfile={() => setShowProfile(true)} />
         {meta && (
           <header className="topbar">
             <div>
@@ -185,6 +189,18 @@ export default function App() {
       </main>
 
       <MobileNav route={route} navigate={navigate} />
+
+      {showProfile && currentUser && (
+        <ProfileModal
+          currentUser={currentUser}
+          onClose={() => setShowProfile(false)}
+          onSaved={async () => {
+            setShowProfile(false)
+            await refresh()
+            notify('Profile updated')
+          }}
+        />
+      )}
 
       {toast && <div className="toast">{toast}</div>}
     </div>
