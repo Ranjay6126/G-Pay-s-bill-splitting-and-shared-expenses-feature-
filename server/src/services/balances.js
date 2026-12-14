@@ -16,7 +16,7 @@ export function round2(value) {
 export async function getGroupBalances(groupId) {
   const [members, paidRows, owedRows, sentRows, receivedRows] = await Promise.all([
     query(
-      `SELECT u.id, u.name, u.email, u.avatar_color
+      `SELECT u.id, u.name, u.email, u.avatar_color, u.photo
          FROM group_members gm
          JOIN users u ON u.id = gm.user_id
         WHERE gm.group_id = ?
@@ -71,6 +71,7 @@ export async function getGroupBalances(groupId) {
       name: m.name,
       email: m.email,
       avatarColor: m.avatar_color,
+      photo: m.photo || '',
       paid: round2(t.paid),
       owed: round2(t.owed),
       settled: round2(t.sent + t.received),
@@ -91,12 +92,12 @@ export async function getGroupBalances(groupId) {
 export function suggestSettlements(balances) {
   const debtors = balances
     .filter((b) => b.balance < -EPSILON)
-    .map((b) => ({ userId: b.userId, name: b.name, amount: -b.balance }))
+    .map((b) => ({ userId: b.userId, name: b.name, photo: b.photo, amount: -b.balance }))
     .sort((a, b) => b.amount - a.amount)
 
   const creditors = balances
     .filter((b) => b.balance > EPSILON)
-    .map((b) => ({ userId: b.userId, name: b.name, amount: b.balance }))
+    .map((b) => ({ userId: b.userId, name: b.name, photo: b.photo, amount: b.balance }))
     .sort((a, b) => b.amount - a.amount)
 
   const result = []
@@ -106,8 +107,8 @@ export function suggestSettlements(balances) {
     const pay = Math.min(debtors[i].amount, creditors[j].amount)
     if (pay > EPSILON) {
       result.push({
-        from: { userId: debtors[i].userId, name: debtors[i].name },
-        to: { userId: creditors[j].userId, name: creditors[j].name },
+        from: { userId: debtors[i].userId, name: debtors[i].name, photo: debtors[i].photo },
+        to: { userId: creditors[j].userId, name: creditors[j].name, photo: creditors[j].photo },
         amount: round2(pay),
       })
     }
