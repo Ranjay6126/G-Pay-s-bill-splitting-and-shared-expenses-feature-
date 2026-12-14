@@ -49,7 +49,7 @@ export default function RecordPaymentModal({ group, suggestions = [], currentUse
             <div className="stack">
               {suggestions.slice(0, 3).map((s, index) => (
                 <div className="settle-row" key={index}>
-                  <Avatar name={s.from.name} size={30} />
+                  <Avatar name={s.from.name} photo={s.from.photo} size={30} />
                   <div className="row-main">
                     <div className="row-title">
                       {s.from.name} pays {s.to.name}

@@ -49,7 +49,7 @@ export default function FriendsView({ users, currentUser, refresh, notify }) {
           <div className="list">
             {users.map((user) => (
               <div className="row" key={user.id}>
-                <Avatar name={user.name} color={user.avatarColor} size={42} />
+                <Avatar name={user.name} color={user.avatarColor} photo={user.photo} size={42} />
                 <div className="row-main">
                   <div className="row-title">
                     {user.name}
