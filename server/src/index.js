@@ -25,13 +25,13 @@ const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173'
 app.use(
   cors({
     origin: allowedOrigin,
-    methods: ['GET', 'POST', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['Content-Type'],
   })
 )
 
-// Reject oversized payloads early.
-app.use(express.json({ limit: '64kb' }))
+// Reject oversized payloads early (profile photos travel as data URLs).
+app.use(express.json({ limit: '512kb' }))
 
 // Throttle abusive clients: 300 requests per minute per IP.
 app.use(
