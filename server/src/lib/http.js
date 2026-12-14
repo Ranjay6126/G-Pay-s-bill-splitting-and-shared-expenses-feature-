@@ -66,3 +66,16 @@ export function asDateISO(value, field = 'date') {
   }
   return text
 }
+
+/** Validate an optional profile image data URL (empty string clears it). */
+export function asPhoto(value, field = 'photo', { max = 300000 } = {}) {
+  if (value === undefined || value === null || value === '') return ''
+  const text = String(value)
+  if (text.length > max) {
+    throw new HttpError(400, `${field} is too large (max ${Math.round(max / 1024)} KB)`)
+  }
+  if (!/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(text)) {
+    throw new HttpError(400, `${field} must be a PNG, JPEG, WEBP or GIF image`)
+  }
+  return text
+}
