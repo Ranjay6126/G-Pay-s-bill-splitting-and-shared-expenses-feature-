@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { query } from '../db/pool.js'
 import { getGroupBalances, round2 } from '../services/balances.js'
-import { ah, HttpError, asEmail, asId, asString } from '../lib/http.js'
+import { ah, HttpError, asEmail, asId, asPhoto, asString } from '../lib/http.js'
 import { PALETTE, toUser } from '../lib/serializers.js'
 
 const router = Router()
@@ -46,6 +46,25 @@ router.delete(
   })
 )
 
+/** Update a user's display name and/or profile picture. */
+router.put(
+  '/users/:id',
+  ah(async (req, res) => {
+    const userId = asId(req.params.id)
+    const [existing] = await query('SELECT * FROM users WHERE id = ?', [userId])
+    if (!existing) throw new HttpError(404, 'User not found')
+
+    const name =
+      req.body.name === undefined ? existing.name : asString(req.body.name, 'name', { max: 120 })
+    const photo =
+      req.body.photo === undefined ? existing.photo || '' : asPhoto(req.body.photo)
+
+    await query('UPDATE users SET name = ?, photo = ? WHERE id = ?', [name, photo || null, userId])
+    const [row] = await query('SELECT * FROM users WHERE id = ?', [userId])
+    res.json(toUser(row))
+  })
+)
+
 /** Cross-group balance summary for the dashboard. */
 router.get(
   '/users/:id/overview',
@@ -59,15 +78,26 @@ router.get(
 
     let totalOwed = 0
     let totalOwing = 0
+    let totalSpent = 0
     const breakdown = []
 
     for (const g of groups) {
-      const { balances } = await getGroupBalances(g.id)
+      const { balances, totalSpent: groupSpent } = await getGroupBalances(g.id)
       const mine = balances.find((b) => b.userId === userId)
       const balance = mine ? mine.balance : 0
       if (balance > 0.01) totalOwed += balance
       else if (balance < -0.01) totalOwing += -balance
-      breakdown.push({ groupId: g.id, name: g.name, balance: round2(balance) })
+
+      const memberCount = balances.length
+      totalSpent += groupSpent
+      breakdown.push({
+        groupId: g.id,
+        name: g.name,
+        balance: round2(balance),
+        totalSpent: round2(groupSpent),
+        memberCount,
+        share: round2(memberCount ? groupSpent / memberCount : 0),
+      })
     }
 
     res.json({
@@ -75,6 +105,7 @@ router.get(
       totalOwed: round2(totalOwed),
       totalOwing: round2(totalOwing),
       net: round2(totalOwed - totalOwing),
+      totalSpent: round2(totalSpent),
       groups: breakdown,
     })
   })
