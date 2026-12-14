@@ -16,6 +16,7 @@ async function request(path, options = {}) {
 }
 
 const post = (path, body) => request(path, { method: 'POST', body: JSON.stringify(body) })
+const put = (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) })
 const del = (path) => request(path, { method: 'DELETE' })
 
 export const api = {
@@ -24,6 +25,7 @@ export const api = {
   // Users / friends
   listUsers: () => request('/users'),
   createUser: (body) => post('/users', body),
+  updateUser: (id, body) => put(`/users/${id}`, body),
   deleteUser: (id) => del(`/users/${id}`),
   userOverview: (id) => request(`/users/${id}/overview`),
 
