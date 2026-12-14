@@ -25,10 +25,10 @@ function equalShares(total, ids) {
   return out
 }
 
-export default function AddExpenseModal({ group, currentUserId, onClose, onSaved }) {
-  const members = group.members
-
-  const defaultPayer = members.some((m) => m.id === currentUserId) ? currentUserId : members[0]?.id
+export default function AddExpenseModal({ group, users = [], currentUserId, onClose, onSaved }) {
+  const defaultPayer = group.members.some((m) => m.id === currentUserId)
+    ? currentUserId
+    : group.members[0]?.id
 
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
@@ -36,12 +36,37 @@ export default function AddExpenseModal({ group, currentUserId, onClose, onSaved
   const [paidBy, setPaidBy] = useState(defaultPayer)
   const [date, setDate] = useState(todayISO())
   const [splitMode, setSplitMode] = useState('equal')
-  const [participantIds, setParticipantIds] = useState(members.map((m) => m.id))
-  const [exact, setExact] = useState(() => equalShares(0, members.map((m) => m.id)))
+  const [members, setMembers] = useState(group.members)
+  const [participantIds, setParticipantIds] = useState(group.members.map((m) => m.id))
+  const [exact, setExact] = useState(() => equalShares(0, group.members.map((m) => m.id)))
+  const [search, setSearch] = useState('')
+  const [addError, setAddError] = useState('')
+  const [addingId, setAddingId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const total = round2(Number(amount) || 0)
+
+  const memberIds = new Set(members.map((m) => m.id))
+  const addable = users.filter((u) => !memberIds.has(u.id))
+  const query = search.trim().toLowerCase()
+  const searchResults = query ? addable.filter((u) => u.name.toLowerCase().includes(query)) : []
+
+  async function addFriend(user) {
+    setAddError('')
+    setAddingId(user.id)
+    try {
+      await api.addMember(group.id, user.id)
+      setMembers((prev) => (prev.some((m) => m.id === user.id) ? prev : [...prev, user]))
+      setParticipantIds((prev) => (prev.includes(user.id) ? prev : [...prev, user.id]))
+      setExact((prev) => ({ ...prev, [user.id]: prev[user.id] ?? 0 }))
+      setSearch('')
+    } catch (e) {
+      setAddError(e.message)
+    } finally {
+      setAddingId(null)
+    }
+  }
 
   const exactSum = useMemo(
     () => round2(participantIds.reduce((sum, id) => sum + (Number(exact[id]) || 0), 0)),
@@ -188,7 +213,42 @@ export default function AddExpenseModal({ group, currentUserId, onClose, onSaved
         </div>
 
         <div className="field">
-          <label>Split between ({participantIds.length})</label>
+          <div className="split-head">
+            <label>Split between ({participantIds.length})</label>
+            <input
+              className="input input-sm"
+              style={{ maxWidth: 220 }}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Add friend by name"
+            />
+          </div>
+          {addError && (
+            <div className="alert" style={{ marginBottom: 4 }}>
+              {addError}
+            </div>
+          )}
+          {query && (
+            <div className="search-results">
+              {searchResults.length === 0 ? (
+                <div className="search-empty">No friend matches “{search.trim()}”.</div>
+              ) : (
+                searchResults.map((u) => (
+                  <button
+                    type="button"
+                    key={u.id}
+                    className="search-item"
+                    onClick={() => addFriend(u)}
+                    disabled={addingId === u.id}
+                  >
+                    <Avatar name={u.name} color={u.avatarColor} photo={u.photo} size={26} />
+                    <span className="search-name">{u.name}</span>
+                    <span className="search-action">{addingId === u.id ? 'Adding…' : '+ Add'}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
           <div className="chip-grid">
             {members.map((m) => (
               <button
@@ -219,7 +279,7 @@ export default function AddExpenseModal({ group, currentUserId, onClose, onSaved
                 const member = members.find((m) => m.id === id)
                 return (
                   <div className="row" key={id}>
-                    <Avatar name={member?.name} color={member?.avatarColor} size={32} />
+                    <Avatar name={member?.name} color={member?.avatarColor} photo={member?.photo} size={32} />
                     <div className="row-main">
                       <div className="row-title">{member?.name}</div>
                     </div>
