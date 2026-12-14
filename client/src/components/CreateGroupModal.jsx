@@ -22,6 +22,7 @@ export default function CreateGroupModal({ users, currentUserId, onClose, onCrea
         name: name.trim(),
         description: description.trim(),
         memberIds,
+        createdBy: currentUserId,
       })
       onCreated(group)
     } catch (e) {
