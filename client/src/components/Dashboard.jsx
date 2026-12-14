@@ -57,6 +57,10 @@ export default function Dashboard({ currentUser, refreshKey, navigate, notify })
             <div className="k">You owe</div>
             <div className="v neg">{formatCurrency(overview.totalOwing)}</div>
           </div>
+          <div className="mini-stat">
+            <div className="k">Total spent</div>
+            <div className="v">{formatCurrency(overview.totalSpent)}</div>
+          </div>
         </div>
       </section>
 
@@ -94,7 +98,10 @@ export default function Dashboard({ currentUser, refreshKey, navigate, notify })
               </div>
               <div>
                 <div className="row-title">{group.name}</div>
-                <div className="row-sub">Tap to open group</div>
+                <div className="row-sub">
+                  {formatCurrency(group.totalSpent)} spent · {formatCurrency(group.share)} each
+                  {group.memberCount ? ` (${group.memberCount})` : ''}
+                </div>
               </div>
               <div className="group-foot">
                 <div>
