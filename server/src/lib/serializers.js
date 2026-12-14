@@ -5,6 +5,7 @@ export const toUser = (row) => ({
   name: row.name,
   email: row.email,
   avatarColor: row.avatar_color,
+  photo: row.photo || '',
   createdAt: row.created_at,
 })
 
@@ -12,5 +13,6 @@ export const toGroup = (row) => ({
   id: row.id,
   name: row.name,
   description: row.description,
+  createdBy: row.created_by ?? null,
   createdAt: row.created_at,
 })
