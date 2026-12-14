@@ -6,7 +6,7 @@ const NAV_ITEMS = [
   { key: 'friends', label: 'Friends' },
 ]
 
-export default function Sidebar({ route, navigate, users, currentUser, onSwitchUser }) {
+export default function Sidebar({ route, navigate, users, currentUser, onSwitchUser, onEditProfile }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -34,13 +34,18 @@ export default function Sidebar({ route, navigate, users, currentUser, onSwitchU
         <div className="nav-label" style={{ padding: '0 4px' }}>
           Signed in as
         </div>
-        <div className="identity">
-          <Avatar name={currentUser?.name} color={currentUser?.avatarColor} size={38} />
+        <button type="button" className="identity" onClick={onEditProfile} title="Edit profile">
+          <Avatar
+            name={currentUser?.name}
+            color={currentUser?.avatarColor}
+            photo={currentUser?.photo}
+            size={38}
+          />
           <div className="identity-info">
             <div className="identity-name">{currentUser?.name || '—'}</div>
-            <div className="identity-sub">{currentUser?.email}</div>
+            <div className="identity-sub">Edit profile</div>
           </div>
-        </div>
+        </button>
         <select
           className="select"
           value={currentUser?.id || ''}
@@ -55,6 +60,30 @@ export default function Sidebar({ route, navigate, users, currentUser, onSwitchU
         </select>
       </div>
     </aside>
+  )
+}
+
+/** Brand header shown only on small screens (sidebar is hidden there). */
+export function MobileHeader({ currentUser, onEditProfile }) {
+  return (
+    <header className="mobile-header">
+      <div className="brand">
+        <div className="brand-logo">G</div>
+        <div>
+          <div className="brand-name">G-Pay</div>
+          <div className="brand-tag">Split · Track · Settle</div>
+        </div>
+      </div>
+      <button type="button" className="mobile-user" onClick={onEditProfile} title="Edit profile">
+        <span className="mobile-user-name">{currentUser?.name || '—'}</span>
+        <Avatar
+          name={currentUser?.name}
+          color={currentUser?.avatarColor}
+          photo={currentUser?.photo}
+          size={36}
+        />
+      </button>
+    </header>
   )
 }
 
