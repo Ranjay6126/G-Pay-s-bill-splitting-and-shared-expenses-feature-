@@ -135,3 +135,29 @@ export function splitEqually(total, userIds) {
   }
   return splits
 }
+
+/**
+ * Distribute `total` across weighted entries (percentages or shares).
+ * `entries` is a list of `{ userId, weight }`; the amounts are proportional to
+ * the weights and corrected to the cent so they always sum back to `total`.
+ */
+export function distributeByWeight(total, entries) {
+  if (!entries.length) return []
+  const sumWeight = entries.reduce((sum, e) => sum + (Number(e.weight) || 0), 0)
+  if (sumWeight <= 0) return entries.map((e) => ({ userId: e.userId, amount: 0 }))
+
+  const out = entries.map((e) => ({
+    userId: e.userId,
+    amount: round2((round2(total) * (Number(e.weight) || 0)) / sumWeight),
+  }))
+
+  let diff = Math.round((round2(total) - round2(out.reduce((sum, o) => sum + o.amount, 0))) * 100)
+  let idx = 0
+  while (diff !== 0) {
+    const step = diff > 0 ? 1 : -1
+    out[idx % out.length].amount = round2(out[idx % out.length].amount + step * 0.01)
+    diff -= step
+    idx += 1
+  }
+  return out
+}
