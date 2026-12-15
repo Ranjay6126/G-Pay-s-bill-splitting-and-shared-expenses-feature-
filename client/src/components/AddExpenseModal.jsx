@@ -125,18 +125,45 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
     }
   }
 
-  const exactSum = useMemo(
-    () => round2(participantIds.reduce((sum, id) => sum + (Number(exact[id]) || 0), 0)),
-    [participantIds, exact]
+  const allocSum = useMemo(
+    () => round2(participantIds.reduce((sum, id) => sum + (Number(alloc[id]) || 0), 0)),
+    [participantIds, alloc]
   )
-  const exactRemaining = round2(total - exactSum)
+
+  /** Exact currency amount each member owes, based on the active split mode. */
+  const perPerson = useMemo(() => {
+    if (splitMode === 'equal') {
+      const map = {}
+      const n = participantIds.length
+      if (n) participantIds.forEach((id) => (map[id] = round2(total / n)))
+      return map
+    }
+    if (splitMode === 'exact') {
+      const map = {}
+      participantIds.forEach((id) => (map[id] = round2(Number(alloc[id]) || 0)))
+      return map
+    }
+    return weightsToAmounts(
+      total,
+      participantIds.map((id) => ({ userId: id, weight: alloc[id] }))
+    )
+  }, [splitMode, participantIds, alloc, total])
+
+  const balanced =
+    splitMode === 'exact'
+      ? Math.abs(allocSum - total) < 0.01
+      : splitMode === 'percent'
+        ? Math.abs(allocSum - 100) < 0.01
+        : true
 
   const toggleParticipant = (id) =>
     setParticipantIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
 
   function switchMode(mode) {
-    if (mode === 'exact' && splitMode !== 'exact') {
-      setExact(equalShares(total, participantIds))
+    if (mode !== splitMode && mode !== 'equal') {
+      if (mode === 'exact') setAlloc(equalShares(total, participantIds))
+      else if (mode === 'percent') setAlloc(evenWeights(participantIds, 100))
+      else if (mode === 'shares') setAlloc(evenWeights(participantIds, participantIds.length))
     }
     setSplitMode(mode)
   }
@@ -144,7 +171,7 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
   function handleAmountChange(value) {
     setAmount(value)
     if (splitMode === 'exact') {
-      setExact(equalShares(Number(value) || 0, participantIds))
+      setAlloc(equalShares(Number(value) || 0, participantIds))
     }
   }
 
@@ -153,9 +180,24 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
     if (!description.trim()) return setError('Add a short description.')
     if (!(total > 0)) return setError('Enter an amount greater than zero.')
     if (!participantIds.length) return setError('Select at least one person to split with.')
-    if (splitMode === 'exact' && Math.abs(exactRemaining) > 0.01) {
-      return setError(`Shares must add up to ${formatCurrency(total)} (currently off by ${formatCurrency(exactRemaining)}).`)
+    if (splitMode === 'exact' && Math.abs(allocSum - total) > 0.01) {
+      return setError(
+        `Shares must add up to ${formatCurrency(total)} (currently off by ${formatCurrency(round2(total - allocSum))}).`
+      )
     }
+    if (splitMode === 'percent' && Math.abs(allocSum - 100) > 0.01) {
+      return setError(`Percentages must add up to 100 (currently ${allocSum}%).`)
+    }
+    if (splitMode === 'shares' && allocSum <= 0) {
+      return setError('Give at least one share to someone.')
+    }
+
+    const participants =
+      splitMode === 'equal'
+        ? participantIds
+        : splitMode === 'exact'
+          ? participantIds.map((id) => ({ userId: id, amount: round2(Number(alloc[id]) || 0) }))
+          : participantIds.map((id) => ({ userId: id, value: Number(alloc[id]) || 0 }))
 
     setSaving(true)
     setError('')
@@ -167,10 +209,7 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
         paidBy,
         date,
         splitType: splitMode,
-        participants:
-          splitMode === 'exact'
-            ? participantIds.map((id) => ({ userId: id, amount: round2(Number(exact[id]) || 0) }))
-            : participantIds,
+        participants,
       })
       onSaved()
     } catch (e) {
