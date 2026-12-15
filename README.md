@@ -1,89 +1,62 @@
-# G-Pay — Bill Splitting & Shared Expenses
+# G-Pay — Split Bills with Friends
 
-G-Pay makes managing group payments simple and convenient. Split bills with friends, track individual
-contributions, calculate outstanding balances, and settle up — all backed by a MySQL database.
+G-Pay is a simple web app to split bills with friends. Add a group, add your
+friends, add an expense, and G-Pay works out who owes whom.
 
+Think of it like Google Pay's "split" feature, but it runs on your own computer.
 
+---
 
-## Features
+## What you can do
 
-- **Split bills & track contributions** — record who paid for what and split each bill equally or by
-  exact amounts.
-- **Balances & settle up** — every member's net balance is calculated automatically, with a
-  minimum-cash-flow suggestion of exactly who should pay whom.
-- **Friends & groups** — organise shared expenses into groups (trips, flats, outings) with any number
-  of members, and browse the full payment history.
-- **Local persistence via MySQL** — everything is stored in a MySQL database through a REST API.
+- **Create a group** — a trip, a flat, a party, anything.
+- **Add friends** — add the people you share bills with.
+- **Add an expense** — who paid, how much, and who was involved.
+- **Split in 4 ways** — Equally, Exact amounts, Percent (%), or Shares.
+- **See balances** — green means you get money back, red means you owe money.
+- **Settle up** — record a payment when someone gives money back.
+- **Profile photos** — each person can upload a picture.
 
-## Tech stack
+---
 
-| Layer     | Technology                          |
-| --------- | ----------------------------------- |
-| Frontend  | React 18 + Vite                     |
-| Backend   | Node.js + Express (ES modules)      |
-| Database  | MySQL 8 (via `mysql2`)              |
-| Styling   | Hand-written CSS design system      |
-| Hardening | Helmet, CORS allow-list, rate limit |
+## What you need
 
-## Project structure
+- **Node.js** 18 or newer (20+ is best) — https://nodejs.org
+- **MySQL 8** or **MariaDB** — running on your computer
 
-```
-.
-├── client/                     # React + Vite frontend
-│   ├── index.html
-│   ├── vite.config.js          # dev server proxies /api -> :4000
-│   └── src/
-│       ├── App.jsx             # app shell, routing, current user
-│       ├── api.js              # typed wrapper around the REST API
-│       ├── utils.js            # currency/date formatting helpers
-│       ├── styles.css          # glassmorphism design system
-│       └── components/         # Sidebar, Dashboard, Groups, GroupDetail, modals…
-├── server/                     # Express + MySQL API
-│   ├── db/
-│   │   ├── schema.sql          # table definitions
-│   │   └── seed.sql            # optional demo data
-│   └── src/
-│       ├── index.js            # express app + startup
-│       ├── db/pool.js          # mysql2 connection pool
-│       ├── db/init.js          # creates DB, applies schema/seed
-│       ├── routes/index.js     # REST endpoints
-│       └── services/balances.js# balance + settlement math
-├── docker-compose.yml          # one-command MySQL for local dev
-└── package.json                # root scripts (dev / db:init / build)
-```
+If you don't have MySQL installed, the easiest way is Docker (see below).
 
-##  Prerequisites
+---
 
-- Node.js 18.11+ (Node 20+ recommended)
-- MySQL 8 running locally **or** Docker Desktop
+## How to run it (step by step)
 
-## Getting started
+Open a terminal in the project folder and run these commands one by one.
 
-### 1. Install dependencies
+### 1. Install everything
 
 ```bash
 npm run install:all
 ```
 
-### 2. Start MySQL
+### 2. Start the database
 
-**Option A — Docker (easiest)**
+**Easiest way — Docker:**
 
 ```bash
 docker compose up -d
 ```
 
-**Option B — your own MySQL server**
+**Already have MySQL?** Just make sure it is running, and that the details in
+`server/.env` match your MySQL (see step 3).
 
-Create a database (default name `gpay`) and make sure the credentials match `server/.env`.
-
-### 3. Configure the backend
+### 3. Set up the backend settings
 
 ```bash
 cp server/.env.example server/.env
 ```
 
-Edit `server/.env` if your MySQL credentials differ:
+Open `server/.env` and check these values. Change them only if your MySQL is
+different:
 
 ```ini
 PORT=4000
@@ -96,98 +69,125 @@ DB_PASSWORD=
 DB_NAME=gpay
 ```
 
-### 4. Create the tables (and optional demo data)
+### 4. Create the tables
 
 ```bash
-npm run db:init            # schema only
-npm run db:init -- --seed  # schema + demo users, groups and expenses
+npm run db:init
 ```
 
-### 5. Run the app
+Want some sample data (demo users, groups and expenses) to play with?
+
+```bash
+npm run db:init -- --seed
+```
+
+### 5. Start the app
 
 ```bash
 npm run dev
 ```
 
-- Frontend: http://localhost:5173
-- API: http://localhost:4000/api
+Now open **http://localhost:5173** in your browser. That's it.
 
-The first visit shows a short onboarding screen (if the database has no users yet). Use the
-**Signed in as** switcher in the sidebar to jump between accounts and see the balances from each
-person's perspective.
+---
 
-## API reference
+## How to use it
 
-| Method   | Endpoint                        | Description                                  |
-| -------- | ------------------------------- | -------------------------------------------- |
-| `GET`    | `/api/health`                   | Service + database health                    |
-| `GET`    | `/api/users`                    | List all users                               |
-| `POST`   | `/api/users`                    | Create a user                                |
-| `DELETE` | `/api/users/:id`                | Delete a user                                |
-| `GET`    | `/api/users/:id/overview`       | Cross-group balance summary for the dashboard |
-| `GET`    | `/api/groups`                   | List groups with member count + total spent  |
-| `POST`   | `/api/groups`                   | Create a group with members                  |
-| `GET`    | `/api/groups/:id`               | Group with its members                       |
-| `DELETE` | `/api/groups/:id`               | Delete a group and its expenses              |
-| `POST`   | `/api/groups/:id/members`       | Add a member                                 |
-| `DELETE` | `/api/groups/:id/members/:userId` | Remove a member                            |
-| `GET`    | `/api/groups/:id/expenses`      | List expenses with splits                    |
-| `POST`   | `/api/groups/:id/expenses`      | Add an expense (`splitType: equal \| exact`) |
-| `DELETE` | `/api/expenses/:id`             | Delete an expense                            |
-| `GET`    | `/api/groups/:id/balances`      | Net balances + suggested settlements         |
-| `GET`    | `/api/groups/:id/settlements`   | Payment history                              |
-| `POST`   | `/api/groups/:id/settlements`   | Record a payment between two members         |
+1. Pick a user from the **Signed in as** dropdown (bottom of the sidebar).
+2. Go to **Groups** and create a group. You become the **Admin** of it.
+3. Open the group and add friends to it.
+4. Click **Add an expense**. Choose how to split it, then save.
+5. Check the **Dashboard** and the group's **Balances** to see who owes what.
+6. Use **Settle up** to record a payment.
 
-### Example — add an expense, split equally
+Tip: the **first ever user** you create is whoever you are, so start there.
 
-```bash
-curl -X POST http://localhost:4000/api/groups/1/expenses \
-  -H "Content-Type: application/json" \
-  -d '{
-        "description": "Beach dinner",
-        "amount": 2400,
-        "category": "Food",
-        "paidBy": 1,
-        "splitType": "equal",
-        "participants": [1, 2, 3]
-      }'
-```
+---
 
-## Security & performance
+## The four ways to split
 
-- **Helmet** sets sensible security headers on every response.
-- **CORS** only allows the browser origin in `CLIENT_ORIGIN`.
-- **Rate limiting** caps requests per IP per minute (`RATE_LIMIT_MAX`).
-- **Input validation** runs on every write endpoint (types, lengths, amounts, dates).
-- **Compression** gzips responses and request bodies are capped at 64 kB.
-- All SQL uses parameterised `mysql2` queries, and writes run inside transactions.
+| Mode        | What it means                                              |
+| ----------- | ---------------------------------------------------------- |
+| **Equally** | Everyone in the split pays the same amount.                |
+| **Exact**   | You type the exact amount for each person.                 |
+| **Percent** | You set a percentage for each person (must total 100%).    |
+| **Shares**  | You give shares (like 2:1:1) and it splits in that ratio.  |
 
-## Data model
+---
+
+## Folder map
 
 ```
-users ──< group_members >── groups
-  │                            │
-  │                            ├──< expenses ──< expense_splits >── users
-  │                            │        └ paid_by ─────────────────> users
-  └────────────────────────────┴──< settlements (from_user / to_user)
+.
+├── client/                 # The website (React + Vite)
+│   ├── index.html
+│   └── src/
+│       ├── App.jsx         # Main app and page routing
+│       ├── api.js          # Talks to the backend
+│       ├── utils.js        # Small helper functions
+│       ├── styles.css      # All the styling
+│       └── components/     # Sidebar, Dashboard, modals, etc.
+│
+├── server/                 # The backend (Node + Express)
+│   ├── db/
+│   │   ├── schema.sql      # Table definitions
+│   │   └── seed.sql        # Demo data
+│   └── src/
+│       ├── index.js        # Starts the server
+│       ├── db/             # Database connection + setup
+│       ├── routes/         # API endpoints
+│       └── services/       # Balance and split maths
+│
+├── docker-compose.yml      # One-command MySQL for local dev
+└── package.json            # Root scripts
 ```
 
-Balances are derived, never stored:
+---
+
+## Useful commands
+
+| Command                      | What it does                                |
+| ---------------------------- | ------------------------------------------- |
+| `npm run install:all`        | Install all dependencies                    |
+| `npm run db:init`            | Create the database and tables              |
+| `npm run db:init -- --seed`  | Create tables **and** demo data             |
+| `npm run dev`                | Run backend + frontend together             |
+| `npm run dev:server`         | Backend only (http://localhost:4000)        |
+| `npm run dev:client`         | Frontend only (http://localhost:5173)       |
+| `npm run build`              | Build the frontend for production           |
+
+---
+
+## Tech used
+
+| Part       | Technology                      |
+| ---------- | ------------------------------- |
+| Frontend   | React 18 + Vite                 |
+| Backend    | Node.js + Express               |
+| Database   | MySQL 8 / MariaDB (using mysql2)|
+| Styling    | Hand-written CSS                |
+
+---
+
+## Common problems
+
+- **"Connection refused" for the database** — MySQL isn't running. Start it
+  (Docker or your own MySQL), then run `npm run dev` again.
+- **Blank page** — the backend is probably not running. Check the terminal for
+  errors and make sure the API is up on http://localhost:4000/api/health.
+- **Port already in use** — something else is using 5173 or 4000. Close that
+  program and try again.
+
+---
+
+## How balances work
+
+Balances are always calculated, never stored:
 
 ```
-balance = paid − owed + settled_out − settled_in
-   positive -> the member is owed money
-   negative -> the member owes money
+balance = paid - owed + paid_back - received
+   green (+) -> the person gets money back
+   red   (-) -> the person owes money
 ```
 
-## Root scripts
-
-| Script                  | What it does                                          |
-| ----------------------- | ----------------------------------------------------- |
-| `npm run install:all`   | Install root, server and client dependencies          |
-| `npm run db:init`       | Create the database and apply `schema.sql`            |
-| `npm run db:init -- --seed` | Above, plus demo data                             |
-| `npm run dev`           | Run the API and the Vite dev server together         |
-| `npm run dev:server`    | API only (http://localhost:4000)                      |
-| `npm run dev:client`    | Frontend only (http://localhost:5173)                 |
-| `npm run build`         | Production build of the frontend into `client/dist`   |
+G-Pay also suggests the smallest number of payments to settle everyone up.
