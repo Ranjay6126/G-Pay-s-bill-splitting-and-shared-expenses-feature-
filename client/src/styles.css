@@ -495,14 +495,15 @@ img {
   display: grid;
   place-items: center;
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
   flex: none;
+  overflow: hidden;
 }
 
 .avatar-photo {
   display: block;
   object-fit: cover;
-  background: #eceefb;
+  background: var(--accent-soft);
 }
 
 .avatar-stack {
@@ -511,8 +512,8 @@ img {
 }
 
 .avatar-stack .avatar {
-  margin-left: -8px;
-  border: 2px solid #fff;
+  margin-left: -10px;
+  border: 2.5px solid var(--surface);
 }
 
 .avatar-stack .avatar:first-child {
@@ -531,7 +532,7 @@ img {
   align-items: center;
   gap: 14px;
   padding: 13px 2px;
-  border-bottom: 1px solid #eef0f4;
+  border-bottom: 1px solid var(--surface-2);
 }
 
 .row:last-child {
@@ -545,7 +546,7 @@ img {
 
 .row-title {
   font-size: 14.5px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -557,9 +558,15 @@ img {
   margin-top: 2px;
 }
 
+.row-sub.media {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .row-amount {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 15.5px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -572,7 +579,7 @@ img {
 }
 
 .amount-strong {
-  font-weight: 700;
+  font-weight: 800;
 }
 
 /* ------------------------------------------------------------ group cards */
@@ -583,22 +590,26 @@ img {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .group-card:hover {
-  border-color: var(--border-strong);
+  border-color: #c8d4f0;
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .group-emoji {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius);
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
   display: grid;
   place-items: center;
   font-size: 15px;
-  font-weight: 700;
-  color: var(--accent);
-  background: #eceefb;
+  font-weight: 800;
+  color: var(--muted);
+  background: var(--surface-2);
+  flex: none;
 }
 
 .group-card-top {
@@ -614,19 +625,20 @@ img {
   justify-content: space-between;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid #eef0f4;
+  border-top: 1px solid var(--surface-2);
 }
 
 .tiny-label {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  font-weight: 600;
 }
 
 .tiny-value {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 16.5px;
+  font-weight: 800;
   margin-top: 2px;
 }
 
