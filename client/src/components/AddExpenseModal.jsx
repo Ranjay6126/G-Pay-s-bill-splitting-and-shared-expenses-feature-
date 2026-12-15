@@ -219,6 +219,9 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
     }
   }
 
+  const weightLabel =
+    splitMode === 'percent' ? 'Percentage per person' : 'Shares per person'
+
   return (
     <Modal title="Add an expense" onClose={onClose}>
       <form onSubmit={submit}>
@@ -289,22 +292,17 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
         <div className="field">
           <label>Split</label>
           <div className="tabs" style={{ width: '100%' }}>
-            <button
-              type="button"
-              className={`tab ${splitMode === 'equal' ? 'active' : ''}`}
-              onClick={() => switchMode('equal')}
-              style={{ flex: 1 }}
-            >
-              Equally
-            </button>
-            <button
-              type="button"
-              className={`tab ${splitMode === 'exact' ? 'active' : ''}`}
-              onClick={() => switchMode('exact')}
-              style={{ flex: 1 }}
-            >
-              Exact amounts
-            </button>
+            {SPLIT_MODES.map((mode) => (
+              <button
+                type="button"
+                key={mode.key}
+                className={`tab ${splitMode === mode.key ? 'active' : ''}`}
+                onClick={() => switchMode(mode.key)}
+                style={{ flex: 1 }}
+              >
+                {mode.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -313,7 +311,7 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
             <label>Split between ({participantIds.length})</label>
             <input
               className="input input-sm"
-              style={{ maxWidth: 220 }}
+              style={{ maxWidth: 200 }}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Add friend by name"
