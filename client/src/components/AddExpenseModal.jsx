@@ -344,17 +344,22 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
             </div>
           )}
           <div className="chip-grid">
-            {members.map((m) => (
-              <button
-                type="button"
-                key={m.id}
-                className={`chip ${participantIds.includes(m.id) ? 'on' : ''}`}
-                onClick={() => toggleParticipant(m.id)}
-              >
-                <span className="chip-dot" style={{ background: m.avatarColor }} />
-                {m.name}
-              </button>
-            ))}
+            {members.map((m) => {
+              const on = participantIds.includes(m.id)
+              const share = on ? perPerson[m.id] : 0
+              return (
+                <button
+                  type="button"
+                  key={m.id}
+                  className={`chip ${on ? 'on' : ''}`}
+                  onClick={() => toggleParticipant(m.id)}
+                >
+                  <span className="chip-dot" style={{ background: m.avatarColor }} />
+                  {m.name}
+                  {on && total > 0 ? ` · ${formatCurrency(share || 0)}` : ''}
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -367,7 +372,7 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
           )
         ) : (
           <div className="field">
-            <label>Exact share per person</label>
+            <label>{weightLabel}</label>
             <div className="list">
               {participantIds.map((id) => {
                 const member = members.find((m) => m.id === id)
@@ -376,29 +381,32 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
                     <Avatar name={member?.name} color={member?.avatarColor} photo={member?.photo} size={32} />
                     <div className="row-main">
                       <div className="row-title">{member?.name}</div>
+                      <div className="row-sub">≈ {formatCurrency(perPerson[id] || 0)}</div>
                     </div>
                     <input
-                      className="input"
-                      style={{ width: 130 }}
+                      className="input input-sm"
+                      style={{ width: 104 }}
                       type="number"
                       min="0"
-                      step="0.01"
-                      value={exact[id] ?? ''}
-                      onChange={(e) =>
-                        setExact((prev) => ({ ...prev, [id]: e.target.value }))
-                      }
+                      step={splitMode === 'shares' ? '1' : '0.01'}
+                      value={alloc[id] ?? ''}
+                      onChange={(e) => setAlloc((prev) => ({ ...prev, [id]: e.target.value }))}
                     />
+                    {splitMode === 'percent' && <span className="muted">%</span>}
                   </div>
                 )
               })}
             </div>
-            <div
-              className={`badge ${Math.abs(exactRemaining) < 0.01 ? 'pos' : 'neg'}`}
-              style={{ marginTop: 12 }}
-            >
-              {Math.abs(exactRemaining) < 0.01
-                ? 'Balanced'
-                : `Remaining ${formatCurrency(exactRemaining)}`}
+            <div className={`badge ${balanced ? 'pos' : 'neg'}`} style={{ marginTop: 12 }}>
+              {splitMode === 'exact'
+                ? balanced
+                  ? 'Balanced'
+                  : `Remaining ${formatCurrency(round2(total - allocSum))}`
+                : splitMode === 'percent'
+                  ? balanced
+                    ? 'Totals 100%'
+                    : `Totals ${allocSum}%`
+                  : `${allocSum} shares`}
             </div>
           </div>
         )}
