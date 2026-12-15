@@ -6,6 +6,14 @@ import { CATEGORIES, formatCurrency, todayISO } from '../utils.js'
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 
+const SPLIT_MODES = [
+  { key: 'equal', label: 'Equally' },
+  { key: 'exact', label: 'Exact' },
+  { key: 'percent', label: 'Percent' },
+  { key: 'shares', label: 'Shares' },
+]
+
+/** Even split that distributes the rounding remainder across members. */
 function equalShares(total, ids) {
   const n = ids.length
   const out = {}
@@ -25,6 +33,55 @@ function equalShares(total, ids) {
   return out
 }
 
+/** Spread a total amount of weight (100 for percent, n for shares) evenly. */
+function evenWeights(ids, totalWeight) {
+  const n = ids.length
+  const out = {}
+  if (!n) return out
+  const base = Math.floor((totalWeight * 100) / n) / 100
+  ids.forEach((id) => {
+    out[id] = base
+  })
+  let remainder = Math.round((totalWeight - base * n) * 100)
+  let i = 0
+  while (remainder > 0) {
+    const id = ids[i % n]
+    out[id] = round2(out[id] + 0.01)
+    remainder -= 1
+    i += 1
+  }
+  return out
+}
+
+/** Mirrors the server logic: turn percentages/shares into exact cent amounts. */
+function weightsToAmounts(total, entries) {
+  if (!entries.length) return {}
+  const sumWeight = entries.reduce((sum, e) => sum + (Number(e.weight) || 0), 0)
+  const out = {}
+  if (sumWeight <= 0) {
+    entries.forEach((e) => {
+      out[e.userId] = 0
+    })
+    return out
+  }
+  const amounts = entries.map((e) => ({
+    userId: e.userId,
+    amount: round2((round2(total) * (Number(e.weight) || 0)) / sumWeight),
+  }))
+  let diff = Math.round((round2(total) - round2(amounts.reduce((sum, a) => sum + a.amount, 0))) * 100)
+  let i = 0
+  while (diff !== 0) {
+    const step = diff > 0 ? 1 : -1
+    amounts[i % amounts.length].amount = round2(amounts[i % amounts.length].amount + step * 0.01)
+    diff -= step
+    i += 1
+  }
+  amounts.forEach((a) => {
+    out[a.userId] = a.amount
+  })
+  return out
+}
+
 export default function AddExpenseModal({ group, users = [], currentUserId, onClose, onSaved }) {
   const defaultPayer = group.members.some((m) => m.id === currentUserId)
     ? currentUserId
@@ -38,7 +95,7 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
   const [splitMode, setSplitMode] = useState('equal')
   const [members, setMembers] = useState(group.members)
   const [participantIds, setParticipantIds] = useState(group.members.map((m) => m.id))
-  const [exact, setExact] = useState(() => equalShares(0, group.members.map((m) => m.id)))
+  const [alloc, setAlloc] = useState(() => equalShares(0, group.members.map((m) => m.id)))
   const [search, setSearch] = useState('')
   const [addError, setAddError] = useState('')
   const [addingId, setAddingId] = useState(null)
@@ -59,7 +116,7 @@ export default function AddExpenseModal({ group, users = [], currentUserId, onCl
       await api.addMember(group.id, user.id)
       setMembers((prev) => (prev.some((m) => m.id === user.id) ? prev : [...prev, user]))
       setParticipantIds((prev) => (prev.includes(user.id) ? prev : [...prev, user.id]))
-      setExact((prev) => ({ ...prev, [user.id]: prev[user.id] ?? 0 }))
+      setAlloc((prev) => ({ ...prev, [user.id]: prev[user.id] ?? 0 }))
       setSearch('')
     } catch (e) {
       setAddError(e.message)
