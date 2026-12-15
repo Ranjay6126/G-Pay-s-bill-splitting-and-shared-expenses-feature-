@@ -20,6 +20,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
   const [showAddFriend, setShowAddFriend] = useState(false)
   const [memberToAdd, setMemberToAdd] = useState('')
   const [expandedId, setExpandedId] = useState(null)
+  const [expenseQuery, setExpenseQuery] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -115,6 +116,16 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
   const yourBalance = balances?.balances.find((b) => b.userId === currentUser?.id)?.balance ?? 0
   const adminId = group.createdBy
   const admin = group.members.find((m) => m.id === adminId)
+
+  const query = expenseQuery.trim().toLowerCase()
+  const visibleExpenses = query
+    ? expenses.filter(
+        (e) =>
+          e.description.toLowerCase().includes(query) ||
+          e.category.toLowerCase().includes(query) ||
+          e.payerName.toLowerCase().includes(query)
+      )
+    : expenses
 
   return (
     <div className="stack">
@@ -228,67 +239,105 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
               }
             />
           ) : (
-            <div className="list">
-              {expenses.map((expense) => {
-                const isOpen = expandedId === expense.id
-                const others = expense.splits.filter((s) => s.userId !== expense.paidBy)
-                const perHead = expense.splits.length ? expense.amount / expense.splits.length : 0
-                const collect = others.reduce((sum, s) => sum + s.amount, 0)
-                const youArePayer = expense.paidBy === currentUser?.id
-                return (
-                  <div className="expense-block" key={expense.id}>
-                    <div className="row">
-                      <Avatar name={expense.payerName} color={expense.payerColor} photo={expense.payerPhoto} size={42} />
-                      <div className="row-main">
-                        <div className="row-title">{expense.description}</div>
-                        <div className="row-sub">
-                          {expense.payerName} paid · {formatDate(expense.date)} · {expense.splits.length}{' '}
-                          people · {formatCurrency(perHead)} each
-                        </div>
-                      </div>
-                      <div className="right">
-                        <div className="row-amount">{formatCurrency(expense.amount)}</div>
-                        <div className="row-sub">{expense.category}</div>
-                      </div>
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => setExpandedId(isOpen ? null : expense.id)}
-                        aria-expanded={isOpen}
-                      >
-                        {isOpen ? 'Hide' : 'Split'}
-                      </button>
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => removeExpense(expense)}
-                        aria-label="Delete expense"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                    {isOpen && (
-                      <div className="split-panel">
-                        <div className="split-line">
-                          Split equally · <strong>{formatCurrency(perHead)}</strong> each ({expense.splits.length}{' '}
-                          people)
-                        </div>
-                        {others.map((s) => (
-                          <div className="split-line" key={s.userId}>
-                            {s.name} needs to give {expense.payerName}{' '}
-                            <strong>{formatCurrency(s.amount)}</strong>
+            <>
+              <div className="card-head">
+                <div className="searchbar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.1-3.1" />
+                  </svg>
+                  <input
+                    value={expenseQuery}
+                    onChange={(e) => setExpenseQuery(e.target.value)}
+                    placeholder="Search by name, bill or category"
+                    aria-label="Search expenses"
+                  />
+                </div>
+              </div>
+
+              {visibleExpenses.length === 0 ? (
+                <EmptyState title="No matches" text={`Nothing here matches “${expenseQuery.trim()}”.`} />
+              ) : (
+                <div className="list">
+                  {visibleExpenses.map((expense) => {
+                    const isOpen = expandedId === expense.id
+                    const others = expense.splits.filter((s) => s.userId !== expense.paidBy)
+                    const perHead = expense.splits.length ? expense.amount / expense.splits.length : 0
+                    const collect = others.reduce((sum, s) => sum + s.amount, 0)
+                    const youArePayer = expense.paidBy === currentUser?.id
+                    const shares = expense.splits.map((s) => s.amount)
+                    const evenSplit =
+                      shares.length > 1 && shares.every((v) => Math.abs(v - shares[0]) < 0.01)
+                    return (
+                      <div className="expense-block" key={expense.id}>
+                        <div className="row">
+                          <div className="expense-icon">{initials(expense.category)}</div>
+                          <div className="row-main">
+                            <div className="row-title">{expense.description}</div>
+                            <div className="row-sub media">
+                              <Avatar
+                                name={expense.payerName}
+                                color={expense.payerColor}
+                                photo={expense.payerPhoto}
+                                size={20}
+                              />
+                              <span>
+                                {expense.payerName} paid · {formatDate(expense.date)} ·{' '}
+                                {expense.splits.length} people
+                              </span>
+                            </div>
                           </div>
-                        ))}
-                        {youArePayer && others.length > 0 && (
-                          <div className="split-line collect">
-                            You need to collect <strong>{formatCurrency(collect)}</strong> from {others.length}{' '}
-                            member(s)
+                          <div className="right">
+                            <div className="row-amount">{formatCurrency(expense.amount)}</div>
+                            <div className="row-sub">{expense.category}</div>
+                          </div>
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setExpandedId(isOpen ? null : expense.id)}
+                            aria-expanded={isOpen}
+                          >
+                            {isOpen ? 'Hide' : 'Split'}
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => removeExpense(expense)}
+                            aria-label="Delete expense"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                        {isOpen && (
+                          <div className="split-panel">
+                            <div className="split-line">
+                              <span>
+                                {evenSplit
+                                  ? `Split equally · ${formatCurrency(perHead)} each`
+                                  : `Split ${expense.splits.length} ways`}
+                              </span>
+                              <strong>{formatCurrency(perHead)} avg</strong>
+                            </div>
+                            {others.map((s) => (
+                              <div className="split-line" key={s.userId}>
+                                <span>
+                                  {s.name} gives {expense.payerName}
+                                </span>
+                                <strong>{formatCurrency(s.amount)}</strong>
+                              </div>
+                            ))}
+                            {youArePayer && others.length > 0 && (
+                              <div className="split-line collect">
+                                <span>You collect from {others.length} member(s)</span>
+                                <strong>{formatCurrency(collect)}</strong>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
+                    )
+                  })}
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
