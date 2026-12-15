@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { pool, query } from '../db/pool.js'
-import { round2, splitEqually } from '../services/balances.js'
+import { round2, splitEqually, distributeByWeight } from '../services/balances.js'
 import { ah, HttpError, asDateISO, asEnum, asId, asMoney, asString } from '../lib/http.js'
 
 const router = Router()
@@ -69,7 +69,12 @@ router.post(
     const description = asString(req.body.description, 'description', { max: 200 })
     const amount = asMoney(req.body.amount, 'amount')
     const paidBy = asId(req.body.paidBy, 'paidBy')
-    const splitType = asEnum(req.body.splitType, ['equal', 'exact'], 'splitType', 'equal')
+    const splitType = asEnum(
+      req.body.splitType,
+      ['equal', 'exact', 'percent', 'shares'],
+      'splitType',
+      'equal'
+    )
     const date = asDateISO(req.body.date || new Date().toISOString().slice(0, 10))
     const category = asEnum(req.body.category, CATEGORIES, 'category', 'Other')
 
@@ -87,6 +92,26 @@ router.post(
       if (Math.abs(sum - amount) > 0.01) {
         throw new HttpError(400, `Split total (${sum}) must equal the expense amount (${amount})`)
       }
+    } else if (splitType === 'percent' || splitType === 'shares') {
+      const participants = Array.isArray(req.body.participants) ? req.body.participants : []
+      if (!participants.length) throw new HttpError(400, 'At least one participant is required')
+      const weighted = participants.map((p) => ({
+        userId: asId(p.userId, 'participants.userId'),
+        weight: Number(p.value),
+      }))
+      if (weighted.some((w) => !Number.isFinite(w.weight) || w.weight < 0)) {
+        throw new HttpError(400, 'Split values must be zero or greater')
+      }
+      if (splitType === 'percent') {
+        const sumPercent = round2(weighted.reduce((s, w) => s + w.weight, 0))
+        if (Math.abs(sumPercent - 100) > 0.01) {
+          throw new HttpError(400, `Percentages must add up to 100 (currently ${sumPercent})`)
+        }
+      }
+      if (weighted.reduce((s, w) => s + w.weight, 0) <= 0) {
+        throw new HttpError(400, 'Split values must add up to more than zero')
+      }
+      splits = distributeByWeight(amount, weighted)
     } else {
       const ids = (Array.isArray(req.body.participants) ? req.body.participants : []).map((id) =>
         asId(id, 'participants')
