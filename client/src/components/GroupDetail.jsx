@@ -4,6 +4,8 @@ import Avatar from './Avatar.jsx'
 import AddExpenseModal from './AddExpenseModal.jsx'
 import AddFriendModal from './AddFriendModal.jsx'
 import RecordPaymentModal from './RecordPaymentModal.jsx'
+import SettleAllModal from './SettleAllModal.jsx'
+import ChatPanel from './ChatPanel.jsx'
 import { EmptyState, LoadingBlock } from './Feedback.jsx'
 import { balanceTone, formatCurrency, formatDate, formatSigned, initials } from '../utils.js'
 
@@ -17,6 +19,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
   const [error, setError] = useState('')
   const [showExpense, setShowExpense] = useState(false)
   const [showPayment, setShowPayment] = useState(false)
+  const [showSettleAll, setShowSettleAll] = useState(false)
   const [showAddFriend, setShowAddFriend] = useState(false)
   const [memberToAdd, setMemberToAdd] = useState('')
   const [expandedId, setExpandedId] = useState(null)
@@ -116,6 +119,7 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
   const yourBalance = balances?.balances.find((b) => b.userId === currentUser?.id)?.balance ?? 0
   const adminId = group.createdBy
   const admin = group.members.find((m) => m.id === adminId)
+  const isAdmin = adminId === currentUser?.id
 
   const query = expenseQuery.trim().toLowerCase()
   const visibleExpenses = query
@@ -155,9 +159,13 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
               You {balanceTone(yourBalance) === 'pos' ? 'get back' : balanceTone(yourBalance) === 'neg' ? 'owe' : 'are settled'}{' '}
               {formatSigned(yourBalance)}
             </span>
-            <button className="btn btn-danger btn-sm" onClick={deleteGroup}>
-              Delete
-            </button>
+            {isAdmin ? (
+              <button className="btn btn-danger btn-sm" onClick={deleteGroup}>
+                Delete group
+              </button>
+            ) : (
+              <span className="badge">member</span>
+            )}
           </div>
         </div>
 
@@ -168,29 +176,33 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             ))}
           </div>
           <div className="inline">
-            {addable.length > 0 && (
+            {isAdmin && (
               <>
-                <select
-                  className="select"
-                  style={{ width: 168 }}
-                  value={memberToAdd}
-                  onChange={(e) => setMemberToAdd(e.target.value)}
-                >
-                  <option value="">Add member…</option>
-                  {addable.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
-                <button className="btn btn-sm" onClick={addMember} disabled={!memberToAdd}>
-                  Add
+                {addable.length > 0 && (
+                  <>
+                    <select
+                      className="select"
+                      style={{ width: 168 }}
+                      value={memberToAdd}
+                      onChange={(e) => setMemberToAdd(e.target.value)}
+                    >
+                      <option value="">Add member…</option>
+                      {addable.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button className="btn btn-sm" onClick={addMember} disabled={!memberToAdd}>
+                      Add
+                    </button>
+                  </>
+                )}
+                <button className="btn btn-sm" onClick={() => setShowAddFriend(true)}>
+                  + New friend
                 </button>
               </>
             )}
-            <button className="btn btn-sm" onClick={() => setShowAddFriend(true)}>
-              + New friend
-            </button>
           </div>
         </div>
       </section>
@@ -214,6 +226,12 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             onClick={() => setTab('settle')}
           >
             Settle up
+          </button>
+          <button
+            className={`tab ${tab === 'chat' ? 'active' : ''}`}
+            onClick={() => setTab('chat')}
+          >
+            Chat
           </button>
         </div>
         <div className="inline">
@@ -369,13 +387,15 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
                       ? `owes ${formatCurrency(-b.balance)}`
                       : 'settled'}
                 </span>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => removeMember(b)}
-                  aria-label="Remove member"
-                >
-                  Remove
-                </button>
+                {isAdmin && b.userId !== adminId && (
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => removeMember(b)}
+                    aria-label="Remove member"
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -386,9 +406,16 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
         <section className="glass card">
           <div className="card-head">
             <div className="card-title">Suggested settlements</div>
-            <button className="btn btn-sm btn-primary" onClick={() => setShowPayment(true)}>
-              Record a payment
-            </button>
+            <div className="inline">
+              {balances.settlements.length > 0 && (
+                <button className="btn btn-sm btn-primary" onClick={() => setShowSettleAll(true)}>
+                  Settle all
+                </button>
+              )}
+              <button className="btn btn-sm" onClick={() => setShowPayment(true)}>
+                Record a payment
+              </button>
+            </div>
           </div>
 
           {balances.settlements.length === 0 ? (
@@ -421,7 +448,10 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
                       <div className="row-title">
                         {s.fromName} paid {s.toName}
                       </div>
-                      <div className="row-sub">{formatDate(s.settledAt)}</div>
+                      <div className="row-sub">
+                        {formatDate(s.settledAt)}
+                        {s.reason ? ` · ${s.reason}` : ''}
+                      </div>
                     </div>
                     <div className="row-amount">{formatCurrency(s.amount)}</div>
                   </div>
@@ -430,6 +460,10 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
             </>
           )}
         </section>
+      )}
+
+      {tab === 'chat' && (
+        <ChatPanel group={group} currentUser={currentUser} notify={notify} />
       )}
 
       {showExpense && (
@@ -454,6 +488,18 @@ export default function GroupDetail({ groupId, currentUser, users, navigate, ref
           onSaved={async () => {
             setShowPayment(false)
             await afterChange('Payment recorded.')
+          }}
+        />
+      )}
+
+      {showSettleAll && (
+        <SettleAllModal
+          group={group}
+          suggestions={balances?.settlements || []}
+          onClose={() => setShowSettleAll(false)}
+          onSaved={async (count) => {
+            setShowSettleAll(false)
+            await afterChange(count > 1 ? `Settled ${count} payments.` : 'Settled up.')
           }}
         />
       )}
