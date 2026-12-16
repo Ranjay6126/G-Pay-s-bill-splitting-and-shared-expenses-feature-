@@ -1,10 +1,34 @@
 const BASE = '/api'
+const TOKEN_KEY = 'gpay.token'
+
+let authToken = localStorage.getItem(TOKEN_KEY) || ''
+let onUnauthorized = null
+
+export function setToken(token) {
+  authToken = token || ''
+  if (authToken) localStorage.setItem(TOKEN_KEY, authToken)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+export function getToken() {
+  return authToken
+}
+
+/** Register a callback invoked whenever the API reports the session is gone. */
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn
+}
 
 async function request(path, options = {}) {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  })
+  const headers = { 'Content-Type': 'application/json' }
+  if (authToken) headers.Authorization = `Bearer ${authToken}`
+
+  const res = await fetch(`${BASE}${path}`, { headers, ...options })
+
+  if (res.status === 401) {
+    setToken('')
+    onUnauthorized?.()
+  }
 
   if (res.status === 204) return null
 
@@ -21,6 +45,12 @@ const del = (path) => request(path, { method: 'DELETE' })
 
 export const api = {
   health: () => request('/health'),
+
+  // Authentication
+  signup: (body) => post('/auth/signup', body),
+  login: (body) => post('/auth/login', body),
+  logout: () => post('/auth/logout', {}),
+  me: () => request('/auth/me'),
 
   // Users / friends
   listUsers: () => request('/users'),
@@ -46,4 +76,11 @@ export const api = {
   getBalances: (groupId) => request(`/groups/${groupId}/balances`),
   listSettlements: (groupId) => request(`/groups/${groupId}/settlements`),
   createSettlement: (groupId, body) => post(`/groups/${groupId}/settlements`, body),
+  settleAll: (groupId, body) => post(`/groups/${groupId}/settle-all`, body),
+
+  // Group chat
+  listMessages: (groupId, after = 0) =>
+    request(`/groups/${groupId}/messages${after ? `?after=${after}` : ''}`),
+  sendMessage: (groupId, body) => post(`/groups/${groupId}/messages`, body),
+  deleteMessage: (id) => del(`/messages/${id}`),
 }
