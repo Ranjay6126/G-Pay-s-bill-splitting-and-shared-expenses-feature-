@@ -7,15 +7,55 @@ Think of it like Google Pay's "split" feature, but it runs on your own computer.
 
 ---
 
-## What you can do
+## Features
 
-- **Create a group** — a trip, a flat, a party, anything.
-- **Add friends** — add the people you share bills with.
-- **Add an expense** — who paid, how much, and who was involved.
-- **Split in 4 ways** — Equally, Exact amounts, Percent (%), or Shares.
-- **See balances** — green means you get money back, red means you owe money.
-- **Settle up** — record a payment when someone gives money back.
-- **Profile photos** — each person can upload a picture.
+G-Pay does everything Google Pay's "split" feature does, plus a few extras.
+
+**Accounts and security**
+
+- **Email + password accounts** — everyone signs up with their Gmail address and a
+  password. Passwords are hashed with scrypt, so the app never stores them in plain text.
+- **Sessions** — you stay signed in with a secure token that expires after 30 days.
+- **Sign out** — one tap on the arrow button in the sidebar (or header on mobile).
+
+**Groups and people**
+
+- **Create groups** — a trip, a flat, a party, anything.
+- **Admin per group** — whoever creates a group is its **Admin**, and the admin's name
+  is shown on the group card and inside the group.
+- **Admin controls** — only the admin can add or remove members and delete the group.
+- **Add friends** — add the people you split bills with. Only the person who added a
+  friend (or the friend themselves) can remove them.
+- **Profile photos** — everyone can upload a picture for their account.
+
+**Expenses**
+
+- **Add an expense** — what it was for, how much, who paid, the date and the category.
+- **Four ways to split** — Equally, Exact amounts, Percent (%) or Shares.
+- **Split with the right people** — pick exactly who shares each bill.
+- **Search expenses** — search by bill name, category or who paid.
+- **Delete an expense** — the person who paid or the group admin can delete it.
+
+**Balances and settling up**
+
+- **Live balances** — green (+) means you get money back, red (-) means you owe money.
+- **Smart suggestions** — G-Pay suggests the smallest number of payments to settle up.
+- **Record a payment** — log a single payment between two people.
+- **Settle all in one tap** — clear every outstanding balance at once, with an optional
+  **reason** that is saved into the payment history.
+
+**Group chat**
+
+- **Chat with your group** — every group has a chat so members can talk about the bills.
+- **Reason on every message** — attach an optional reason so everyone knows why an item
+  was added.
+
+**Look and feel**
+
+- **Dashboard** — your net balance, what you are owed, what you owe and total spent.
+- **Download app button** — a shortcut for the phone app (coming soon).
+- **Mobile ready** — the whole app is responsive and works great on a phone.
+
 
 ---
 
@@ -93,14 +133,16 @@ Now open **http://localhost:5173** in your browser. That's it.
 
 ## How to use it
 
-1. Pick a user from the **Signed in as** dropdown (bottom of the sidebar).
+1. **Create an account** — open the app and sign up with your email and a password.
 2. Go to **Groups** and create a group. You become the **Admin** of it.
 3. Open the group and add friends to it.
 4. Click **Add an expense**. Choose how to split it, then save.
 5. Check the **Dashboard** and the group's **Balances** to see who owes what.
-6. Use **Settle up** to record a payment.
+6. Use **Settle up** to record a payment, or **Settle all** to clear everything at once.
+7. Open the **Chat** tab to talk with the group about any expense.
 
-Tip: the **first ever user** you create is whoever you are, so start there.
+Demo accounts (created with `npm run db:init -- --seed`) all use the password
+**`gpay1234`** — for example `you@gpay.app`, `aarav@gpay.app`, `sara@gpay.app`.
 
 ---
 
