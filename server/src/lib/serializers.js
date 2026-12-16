@@ -6,6 +6,7 @@ export const toUser = (row) => ({
   email: row.email,
   avatarColor: row.avatar_color,
   photo: row.photo || '',
+  createdBy: row.created_by ?? null,
   createdAt: row.created_at,
 })
 
