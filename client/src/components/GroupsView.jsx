@@ -42,6 +42,12 @@ export default function GroupsView({ groups, users, currentUser, navigate, refre
               <div>
                 <div className="row-title">{group.name}</div>
                 <div className="row-sub">{group.description || 'No description'}</div>
+                {group.createdByName && (
+                  <div className="row-sub admin-line">
+                    Admin · {group.createdByName}
+                    {group.createdBy === currentUser.id ? ' (you)' : ''}
+                  </div>
+                )}
               </div>
               <div className="group-foot">
                 <div>
