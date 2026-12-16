@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from './api.js'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, getToken, setToken, setUnauthorizedHandler } from './api.js'
 import Sidebar, { MobileNav, MobileHeader } from './components/Sidebar.jsx'
 import Dashboard from './components/Dashboard.jsx'
 import GroupsView from './components/GroupsView.jsx'
 import GroupDetail from './components/GroupDetail.jsx'
 import FriendsView from './components/FriendsView.jsx'
 import ProfileModal from './components/ProfileModal.jsx'
+import AuthScreen from './components/AuthScreen.jsx'
 import { LoadingBlock } from './components/Feedback.jsx'
 
 const PAGE_META = {
@@ -24,13 +25,11 @@ const PAGE_META = {
 }
 
 export default function App() {
+  const [booting, setBooting] = useState(true)
+  const [currentUser, setCurrentUser] = useState(null)
   const [users, setUsers] = useState([])
   const [groups, setGroups] = useState([])
-  const [currentUserId, setCurrentUserId] = useState(
-    () => Number(localStorage.getItem('gpay.currentUserId')) || null
-  )
   const [route, setRoute] = useState({ view: 'dashboard' })
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
@@ -59,73 +58,74 @@ export default function App() {
     }
   }, [loadAll])
 
+  const signOut = useCallback(async () => {
+    try {
+      await api.logout()
+    } catch {
+      /* the session may already be gone */
+    }
+    setToken('')
+    setCurrentUser(null)
+    setUsers([])
+    setGroups([])
+    setRoute({ view: 'dashboard' })
+  }, [])
+
+  // When any request comes back 401, drop the session and show the login screen.
+  useEffect(() => {
+    setUnauthorizedHandler(() => setCurrentUser(null))
+  }, [])
+
+  // Restore an existing session on first load.
   useEffect(() => {
     let alive = true
-    loadAll()
-      .then(() => {
-        if (alive) setError('')
-      })
-      .catch((e) => {
-        if (alive) setError(e.message)
-      })
-      .finally(() => {
-        if (alive) setLoading(false)
-      })
+    async function boot() {
+      if (!getToken()) {
+        setBooting(false)
+        return
+      }
+      try {
+        const me = await api.me()
+        if (!alive) return
+        setCurrentUser(me)
+        await loadAll()
+      } catch {
+        if (alive) setToken('')
+      } finally {
+        if (alive) setBooting(false)
+      }
+    }
+    boot()
     return () => {
       alive = false
     }
   }, [loadAll])
-
-  // Keep the "current user" pointing at a real account.
-  useEffect(() => {
-    if (!users.length) return
-    if (!currentUserId || !users.some((u) => u.id === currentUserId)) {
-      setCurrentUserId(users[0].id)
-    }
-  }, [users, currentUserId])
-
-  useEffect(() => {
-    if (currentUserId) localStorage.setItem('gpay.currentUserId', String(currentUserId))
-  }, [currentUserId])
-
-  const currentUser = useMemo(
-    () => users.find((u) => u.id === currentUserId) || null,
-    [users, currentUserId]
-  )
 
   const navigate = useCallback((view, groupId) => {
     setRoute({ view, groupId })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  if (loading) return <LoadingBlock />
+  const downloadApp = useCallback(() => {
+    notify('The G-Pay mobile app is coming soon to Android and iPhone.')
+  }, [notify])
 
-  if (error && !users.length) {
+  if (booting) return <LoadingBlock />
+
+  if (!currentUser) {
     return (
-      <div style={{ maxWidth: 620, margin: '80px auto', padding: 24 }}>
-        <div className="glass card">
-          <div className="page-title">Could not reach the G-Pay API</div>
-          <p className="page-sub" style={{ margin: '10px 0 18px' }}>
-            {error}
-          </p>
-          <div className="alert">
-            Make sure MySQL is running and the API is started:
-            <br />
-            <code>npm run db:init -- --seed</code> then <code>npm run dev</code>
-          </div>
-          <button className="btn btn-primary" onClick={() => window.location.reload()}>
-            Retry
-          </button>
-        </div>
-      </div>
+      <AuthScreen
+        onAuthed={async ({ token, user }) => {
+          setToken(token)
+          setCurrentUser(user)
+          try {
+            await loadAll()
+          } catch (e) {
+            setError(e.message)
+          }
+        }}
+      />
     )
-  }
-
-  if (!users.length) {
-    return <Onboarding onCreated={async (user) => {
-      await refresh()
-      setCurrentUserId(user.id)
-    }} />
   }
 
   const meta = PAGE_META[route.view]
@@ -135,14 +135,19 @@ export default function App() {
       <Sidebar
         route={route}
         navigate={navigate}
-        users={users}
         currentUser={currentUser}
-        onSwitchUser={setCurrentUserId}
         onEditProfile={() => setShowProfile(true)}
+        onSignOut={signOut}
+        onDownloadApp={downloadApp}
       />
 
       <main className="main">
-        <MobileHeader currentUser={currentUser} onEditProfile={() => setShowProfile(true)} />
+        <MobileHeader
+          currentUser={currentUser}
+          onEditProfile={() => setShowProfile(true)}
+          onSignOut={signOut}
+          onDownloadApp={downloadApp}
+        />
         {meta && (
           <header className="topbar">
             <div>
@@ -152,12 +157,15 @@ export default function App() {
           </header>
         )}
 
+        {error && <div className="alert">{error}</div>}
+
         {route.view === 'dashboard' && (
           <Dashboard
             currentUser={currentUser}
             refreshKey={refreshKey}
             navigate={navigate}
             notify={notify}
+            onDownloadApp={downloadApp}
           />
         )}
 
@@ -184,7 +192,13 @@ export default function App() {
         )}
 
         {route.view === 'friends' && (
-          <FriendsView users={users} currentUser={currentUser} refresh={refresh} notify={notify} />
+          <FriendsView
+            users={users}
+            currentUser={currentUser}
+            refresh={refresh}
+            notify={notify}
+            onSignOut={signOut}
+          />
         )}
       </main>
 
@@ -203,64 +217,6 @@ export default function App() {
       )}
 
       {toast && <div className="toast">{toast}</div>}
-    </div>
-  )
-}
-
-function Onboarding({ onCreated }) {
-  const [name, setName] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  async function submit(event) {
-    event.preventDefault()
-    if (!name.trim()) return setError('Please enter your name.')
-    setSaving(true)
-    setError('')
-    try {
-      const user = await api.createUser({ name: name.trim() })
-      onCreated(user)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div style={{ maxWidth: 520, margin: '90px auto', padding: 24 }}>
-      <div className="glass card">
-        <div className="brand" style={{ marginBottom: 18 }}>
-          <div className="brand-logo">G</div>
-          <div>
-            <div className="brand-name">G-Pay</div>
-            <div className="brand-tag">Split · Track · Settle</div>
-          </div>
-        </div>
-        <div className="page-title" style={{ fontSize: 22 }}>
-          Welcome aboard
-        </div>
-        <p className="page-sub" style={{ margin: '8px 0 20px' }}>
-          Tell us who you are so G-Pay knows whose balance to show.
-        </p>
-
-        <form onSubmit={submit}>
-          {error && <div className="alert">{error}</div>}
-          <div className="field">
-            <label>Your name</label>
-            <input
-              className="input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Riya Kapoor"
-              autoFocus
-            />
-          </div>
-          <button className="btn btn-primary" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
-            {saving ? 'Setting up…' : 'Get started'}
-          </button>
-        </form>
-      </div>
     </div>
   )
 }
