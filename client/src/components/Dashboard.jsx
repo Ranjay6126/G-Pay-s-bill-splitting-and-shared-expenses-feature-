@@ -3,7 +3,7 @@ import { api } from '../api.js'
 import { balanceTone, formatCurrency, formatSigned, initials } from '../utils.js'
 import { EmptyState, LoadingBlock } from './Feedback.jsx'
 
-export default function Dashboard({ currentUser, refreshKey, navigate, notify }) {
+export default function Dashboard({ currentUser, refreshKey, navigate, notify, onDownloadApp }) {
   const [overview, setOverview] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -62,6 +62,31 @@ export default function Dashboard({ currentUser, refreshKey, navigate, notify })
             <div className="v">{formatCurrency(overview.totalSpent)}</div>
           </div>
         </div>
+      </section>
+
+      <section className="glass card app-banner">
+        <div>
+          <div className="card-title">Get the G-Pay app</div>
+          <p className="page-sub" style={{ marginTop: 4 }}>
+            Split bills on the go. Download the phone app for Android and iPhone.
+          </p>
+        </div>
+        <button className="btn btn-primary" onClick={onDownloadApp}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v12" />
+            <path d="m7 11 5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
+          Download app
+        </button>
       </section>
 
       <div className="section-title">Your groups</div>
