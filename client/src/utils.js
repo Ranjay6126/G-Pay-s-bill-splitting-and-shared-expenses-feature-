@@ -27,6 +27,18 @@ export function todayISO() {
   return new Date().toISOString().slice(0, 10)
 }
 
+export function formatDateTime(value) {
+  if (!value) return ''
+  const date = typeof value === 'string' ? new Date(value) : value
+  if (Number.isNaN(date.getTime())) return String(value)
+  return date.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
 export function initials(name = '') {
   return name
     .split(/\s+/)
