@@ -5,6 +5,19 @@ import { ah, HttpError, asDateISO, asEnum, asId, asMoney, asString } from '../li
 
 const router = Router()
 
+/** Throw unless the signed-in user belongs to the group. */
+async function assertMember(groupId, userId) {
+  const [group] = await query('SELECT id, created_by FROM `groups` WHERE id = ?', [groupId])
+  if (!group) throw new HttpError(404, 'Group not found')
+  if (group.created_by === userId) return group
+  const [row] = await query('SELECT id FROM group_members WHERE group_id = ? AND user_id = ?', [
+    groupId,
+    userId,
+  ])
+  if (!row) throw new HttpError(403, 'You are not a member of this group')
+  return group
+}
+
 const CATEGORIES = [
   'Food',
   'Groceries',
@@ -21,6 +34,7 @@ router.get(
   '/groups/:id/expenses',
   ah(async (req, res) => {
     const groupId = asId(req.params.id)
+    await assertMember(groupId, req.user.id)
     const expenses = await query(
       `SELECT e.*, u.name AS payer_name, u.avatar_color AS payer_color, u.photo AS payer_photo
          FROM expenses e JOIN users u ON u.id = e.paid_by
@@ -66,6 +80,7 @@ router.post(
   '/groups/:id/expenses',
   ah(async (req, res) => {
     const groupId = asId(req.params.id)
+    await assertMember(groupId, req.user.id)
     const description = asString(req.body.description, 'description', { max: 200 })
     const amount = asMoney(req.body.amount, 'amount')
     const paidBy = asId(req.body.paidBy, 'paidBy')
@@ -154,7 +169,14 @@ router.post(
 router.delete(
   '/expenses/:id',
   ah(async (req, res) => {
-    await query('DELETE FROM expenses WHERE id = ?', [asId(req.params.id)])
+    const expenseId = asId(req.params.id)
+    const [expense] = await query('SELECT paid_by, group_id FROM expenses WHERE id = ?', [expenseId])
+    if (!expense) throw new HttpError(404, 'Expense not found')
+    const group = await assertMember(expense.group_id, req.user.id)
+    if (expense.paid_by !== req.user.id && group.created_by !== req.user.id) {
+      throw new HttpError(403, 'Only the person who paid or the group admin can delete this expense')
+    }
+    await query('DELETE FROM expenses WHERE id = ?', [expenseId])
     res.status(204).end()
   })
 )
