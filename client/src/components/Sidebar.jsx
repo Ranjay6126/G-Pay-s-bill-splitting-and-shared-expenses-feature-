@@ -50,7 +50,50 @@ function NavIcon({ name }) {
   )
 }
 
-export default function Sidebar({ route, navigate, users, currentUser, onSwitchUser, onEditProfile }) {
+function DownloadIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3v12" />
+      <path d="m7 11 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
+  )
+}
+
+function LogoutIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 17l5-5-5-5" />
+      <path d="M20 12H9" />
+      <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" />
+    </svg>
+  )
+}
+
+export default function Sidebar({
+  route,
+  navigate,
+  currentUser,
+  onEditProfile,
+  onSignOut,
+  onDownloadApp,
+}) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -81,37 +124,40 @@ export default function Sidebar({ route, navigate, users, currentUser, onSwitchU
         <div className="nav-label" style={{ padding: '0 4px' }}>
           Signed in as
         </div>
-        <button type="button" className="identity" onClick={onEditProfile} title="Edit profile">
-          <Avatar
-            name={currentUser?.name}
-            color={currentUser?.avatarColor}
-            photo={currentUser?.photo}
-            size={38}
-          />
-          <div className="identity-info">
-            <div className="identity-name">{currentUser?.name || '—'}</div>
-            <div className="identity-sub">Edit profile</div>
-          </div>
+        <div className="identity-row">
+          <button type="button" className="identity" onClick={onEditProfile} title="Edit profile">
+            <Avatar
+              name={currentUser?.name}
+              color={currentUser?.avatarColor}
+              photo={currentUser?.photo}
+              size={38}
+            />
+            <div className="identity-info">
+              <div className="identity-name">{currentUser?.name || '—'}</div>
+              <div className="identity-sub">{currentUser?.email || 'Edit profile'}</div>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onSignOut}
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <LogoutIcon />
+          </button>
+        </div>
+        <button type="button" className="btn btn-sm download-btn" onClick={onDownloadApp}>
+          <DownloadIcon />
+          <span>Download app</span>
         </button>
-        <select
-          className="select"
-          value={currentUser?.id || ''}
-          onChange={(e) => onSwitchUser(Number(e.target.value))}
-          aria-label="Switch user"
-        >
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </select>
       </div>
     </aside>
   )
 }
 
 /** Brand header shown only on small screens (sidebar is hidden there). */
-export function MobileHeader({ currentUser, onEditProfile }) {
+export function MobileHeader({ currentUser, onEditProfile, onSignOut, onDownloadApp }) {
   return (
     <header className="mobile-header">
       <div className="brand">
@@ -121,15 +167,35 @@ export function MobileHeader({ currentUser, onEditProfile }) {
           <div className="brand-tag">Split · Track · Settle</div>
         </div>
       </div>
-      <button type="button" className="mobile-user" onClick={onEditProfile} title="Edit profile">
-        <span className="mobile-user-name">{currentUser?.name || '—'}</span>
-        <Avatar
-          name={currentUser?.name}
-          color={currentUser?.avatarColor}
-          photo={currentUser?.photo}
-          size={36}
-        />
-      </button>
+      <div className="mobile-header-actions">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onDownloadApp}
+          title="Download app"
+          aria-label="Download app"
+        >
+          <DownloadIcon />
+        </button>
+        <button type="button" className="mobile-user" onClick={onEditProfile} title="Edit profile">
+          <span className="mobile-user-name">{currentUser?.name || '—'}</span>
+          <Avatar
+            name={currentUser?.name}
+            color={currentUser?.avatarColor}
+            photo={currentUser?.photo}
+            size={36}
+          />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onSignOut}
+          title="Sign out"
+          aria-label="Sign out"
+        >
+          <LogoutIcon />
+        </button>
+      </div>
     </header>
   )
 }
