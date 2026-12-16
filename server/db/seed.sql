@@ -2,6 +2,8 @@
 -- Clears existing rows first so the demo stays deterministic.
 
 SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE sessions;
+TRUNCATE TABLE messages;
 TRUNCATE TABLE settlements;
 TRUNCATE TABLE expense_splits;
 TRUNCATE TABLE expenses;
@@ -10,15 +12,16 @@ TRUNCATE TABLE `groups`;
 TRUNCATE TABLE users;
 SET FOREIGN_KEY_CHECKS = 1;
 
-INSERT INTO users (id, name, email, avatar_color) VALUES
-  (1, 'You', 'you@gpay.app', '#6d5efc'),
-  (2, 'Aarav Mehta', 'aarav@gpay.app', '#00c2a8'),
-  (3, 'Sara Khan', 'sara@gpay.app', '#ff7a59'),
-  (4, 'Dev Patel', 'dev@gpay.app', '#f5b301');
+-- Demo login password for every seeded account: gpay1234
+INSERT INTO users (id, name, email, avatar_color, created_by) VALUES
+  (1, 'You', 'you@gpay.app', '#6d5efc', NULL),
+  (2, 'Aarav Mehta', 'aarav@gpay.app', '#00c2a8', 1),
+  (3, 'Sara Khan', 'sara@gpay.app', '#ff7a59', 1),
+  (4, 'Dev Patel', 'dev@gpay.app', '#f5b301', 1);
 
-INSERT INTO `groups` (id, name, description) VALUES
-  (1, 'Goa Trip 2026', 'Beach house, food & cabs'),
-  (2, 'Flat 4B', 'Rent, groceries and utilities');
+INSERT INTO `groups` (id, name, description, created_by) VALUES
+  (1, 'Goa Trip 2026', 'Beach house, food & cabs', 1),
+  (2, 'Flat 4B', 'Rent, groceries and utilities', 1);
 
 INSERT INTO group_members (group_id, user_id) VALUES
   (1, 1), (1, 2), (1, 3), (1, 4),
@@ -40,3 +43,11 @@ INSERT INTO expense_splits (expense_id, user_id, amount) VALUES
 
 INSERT INTO settlements (group_id, from_user, to_user, amount) VALUES
   (1, 3, 1, 1000.00);
+
+-- A few chat messages so the group chat has something to show.
+INSERT INTO messages (group_id, user_id, body, reason) VALUES
+  (1, 1, 'Booked the beach house for all four of us. Sharing the bill now.', 'Stay booking'),
+  (1, 2, 'Dinner at Fisherman''s Wharf was 3600, split equally.', 'Food'),
+  (1, 3, 'I will pay Aarav back for the cabs in cash.', 'Transport'),
+  (2, 1, 'November rent is paid, please transfer your share.', 'Rent');
+
