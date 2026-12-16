@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { pool, query, ensureDatabase, DB_NAME } from './pool.js'
+import { hashPassword } from '../lib/auth.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const schemaPath = path.resolve(__dirname, '../../db/schema.sql')
@@ -28,23 +29,22 @@ async function runFile(filePath) {
 }
 
 /** Add columns that were introduced after the first release. */
-async function migrate() {
+async function hasColumn(table, column) {
   const [{ c }] = await query(
     `SELECT COUNT(*) AS c FROM information_schema.columns
-      WHERE table_schema = ? AND table_name = 'users' AND column_name = 'photo'`,
-    [DB_NAME]
+      WHERE table_schema = ? AND table_name = ? AND column_name = ?`,
+    [DB_NAME, table, column]
   )
-  if (!Number(c)) {
+  return Number(c) > 0
+}
+
+async function migrate() {
+  if (!(await hasColumn('users', 'photo'))) {
     console.log('[db:init] Migrating: adding users.photo…')
     await query('ALTER TABLE users ADD COLUMN photo MEDIUMTEXT NULL')
   }
 
-  const [{ c: gc }] = await query(
-    `SELECT COUNT(*) AS c FROM information_schema.columns
-      WHERE table_schema = ? AND table_name = 'groups' AND column_name = 'created_by'`,
-    [DB_NAME]
-  )
-  if (!Number(gc)) {
+  if (!(await hasColumn('groups', 'created_by'))) {
     console.log('[db:init] Migrating: adding groups.created_by…')
     await query('ALTER TABLE `groups` ADD COLUMN created_by INT NULL')
     // Assume the earliest member of an existing group is its creator.
@@ -56,6 +56,22 @@ async function migrate() {
           )
         WHERE g.created_by IS NULL`
     )
+  }
+
+  if (!(await hasColumn('users', 'password_hash'))) {
+    console.log('[db:init] Migrating: adding users.password_hash…')
+    await query("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255) NOT NULL DEFAULT ''")
+  }
+
+  if (!(await hasColumn('users', 'created_by'))) {
+    console.log('[db:init] Migrating: adding users.created_by…')
+    await query('ALTER TABLE users ADD COLUMN created_by INT NULL')
+    await query('ALTER TABLE users ADD INDEX idx_users_created_by (created_by)')
+  }
+
+  if (!(await hasColumn('settlements', 'reason'))) {
+    console.log('[db:init] Migrating: adding settlements.reason…')
+    await query("ALTER TABLE settlements ADD COLUMN reason VARCHAR(200) NOT NULL DEFAULT ''")
   }
 }
 
@@ -73,6 +89,19 @@ async function main() {
   if (withSeed) {
     console.log('[db:init] Loading seed.sql (demo data)…')
     await runFile(seedPath)
+
+    // Give every seeded demo account a password so it can be used to sign in.
+    const demoPassword = process.env.DEMO_PASSWORD || 'gpay1234'
+    const [{ c: withoutPassword }] = await query(
+      "SELECT COUNT(*) AS c FROM users WHERE password_hash = '' OR password_hash IS NULL"
+    )
+    if (Number(withoutPassword)) {
+      await query(
+        "UPDATE users SET password_hash = ? WHERE password_hash = '' OR password_hash IS NULL",
+        [hashPassword(demoPassword)]
+      )
+      console.log(`[db:init] Set demo password "${demoPassword}" for ${withoutPassword} user(s).`)
+    }
   }
 
   console.log('[db:init] Done.')
